@@ -52,6 +52,28 @@ class Segments(unittest.TestCase):
         self.assertEqual(segment.build([], 12)[0]["end"], 12)
 
 
+class Sampling(unittest.TestCase):
+    def test_reads_every_second_with_few_ocr_calls(self):
+        # a "region" is the date it shows; None is a sample the gate rejects
+        tape = ["a"] * 47 + [None] * 30 + ["b"] * 43
+        calls = []
+
+        def read(region, *_):
+            calls.append(region)
+            return region
+
+        def medians(*_, **__):
+            return ((float(t), date or "") for t, date in enumerate(tape))
+
+        profile = {"box": [0, 0, 1, 1], "reader": "full", "order": "dmy", "gate": 1}
+        with mock.patch.object(detect.frames, "medians", medians), \
+                mock.patch.object(stamp, "presence", lambda region, box: bool(region)), \
+                mock.patch.object(stamp, "read", read):
+            got = detect.scan("tape", {"duration": len(tape)}, profile)
+        self.assertEqual([date for _, date in got], tape)
+        self.assertLess(len(calls), len(tape) / 5)
+
+
 @unittest.skipUnless(HAS_OCR, "OCR extra not installed")
 class Pipeline(unittest.TestCase):
     def test_calibrate_then_segment(self):

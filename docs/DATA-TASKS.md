@@ -23,7 +23,7 @@ python -m unittest discover -s tests -v
 | Branch | Task | Done when |
 |---|---|---|
 | `data/eval-segments` | Run `tools/eval_segments.py` on real tapes with a hand-made truth file | time_correct, boundary recall, false boundaries and analysis time reported in DATE-DETECTION.md |
-| `data/thresholds` | Tune the gate, `UNCHANGED` and the constants of `segment.py` on those tapes | better or equal figures, with a synthetic test for each changed rule |
+| `data/thresholds` | Tune the gate, `EVERY` and the constants of `segment.py` on those tapes | better or equal figures, with a synthetic test for each changed rule |
 | `data/reader-bench` | `GT_DIR=... python tools/bench_readers.py`; compare `rapidocr` with `rapidocr-onnxruntime` | the OCR package to freeze for desktop builds is chosen |
 | `data/ui-check` | Use `python -m tapecut serve` on an interlaced capture: calibration, playback, export, players reading the metadata | problems fixed or listed |
 | `data/box-proposal` | Automatic box proposal (see "Open" in DATE-DETECTION.md) | proposes the right box on the real set |

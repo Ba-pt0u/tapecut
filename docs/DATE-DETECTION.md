@@ -47,8 +47,8 @@ recognition-only can work on a tighter box.
 
 ## Implementation status
 The pipeline applies the rules below. Its thresholds were only checked on synthetic
-tapes: presence gate at 30 % of the calibration frame's score (`profiles.py`), OCR skipped
-while the box is unchanged (`UNCHANGED` in `detect.py`), constants in `segment.py`.
+tapes: presence gate at 30 % of the calibration frame's score (`profiles.py`), OCR every 10 s with
+bisection where two reads disagree (`EVERY` in `detect.py`), constants in `segment.py`.
 
 The successor package `rapidocr` passes the synthetic pipeline test on Python 3.13 and
 ships its models in the wheel. It has not been compared on real footage.
@@ -67,3 +67,12 @@ ships its models in the wheel. It has not been compared on real footage.
 - Layouts seen: `31  7 1999` (spaced, no separators), `25.12.1996` with the time on the
   line above, `1. 1.2000`. Default camcorder dates such as 1 January usually mean an
   unset clock: flag them for review.
+
+## Speed on real footage (7 cores of a 2012 desktop CPU)
+| Video | Reading every second | Every 10 s with bisection |
+|---|---|---|
+| 576p, 64 min | 2118 s | 530 s |
+| 576p, 98 min | not measured | 467 s |
+| 1080p, 64 min | not measured | 1354 s |
+
+Segments on the first video are identical before and after.
