@@ -44,7 +44,7 @@ def runs(reads):
         if run["count"] >= MIN_RUN_READS:
             _extend(merged, run)
     while True:
-        for i, j in ((i, j) for i in range(len(merged)) for j in range(len(merged) - 1, i + 1, -1)):
+        for i, j in ((a, b) for a in range(len(merged)) for b in range(len(merged) - 1, a + 1, -1)):
             before, after = merged[i], merged[j]
             if before["date"] == after["date"] and after["first"] - before["last"] <= ABSORB:
                 before["last"] = after["last"]
