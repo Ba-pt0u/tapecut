@@ -81,11 +81,15 @@ export async function editorView(view, state, id) {
     draw(keepCards);
     const edit = ++edits;
     saving = saving.then(async () => {
-      const saved = await api("PUT", `files/${id}/segments`, { segments });
+      const saved = await api("PUT", `files/${id}/segments`, { segments, revision: tape.revision ?? 0 });
       if (edit !== edits) return; // a newer edit is queued: its answer will be shown
       tape = saved;
       draw(keepCards);
-    }).catch((error) => notify(error.message));
+    }).catch(async (error) => {
+      notify(error.message);
+      await reload(); // show what is really stored
+      draw();
+    });
     await saving;
   }
 
@@ -107,6 +111,13 @@ export async function editorView(view, state, id) {
     const starts = tape.segments.map((s) => s.start);
     const at = direction > 0 ? starts.find((s) => s > now + 0.5) : starts.findLast((s) => s < now - 1.5);
     if (at !== undefined) player.seek(at);
+  }
+
+  /** Reload the tape; after a new detection the undo history no longer applies. */
+  async function reload() {
+    const revision = tape.revision;
+    tape = await api("GET", `files/${id}`);
+    if (tape.revision !== revision) past = [], future = [];
   }
 
   async function start(kind, extra = {}) {
@@ -225,8 +236,7 @@ export async function editorView(view, state, id) {
       jobs = (await api("GET", "jobs")).jobs.filter((j) => j.tape === id);
       const finished = before.filter((b) => !jobs.some((j) => j.id === b.id && ACTIVE.includes(j.status)));
       if (finished.length) {
-        tape = await api("GET", `files/${id}`);
-        if (finished.some((j) => j.kind === "detect")) past = [], future = []; // new segments
+        await reload();
         if (finished.some((j) => j.kind === "proxy")) showPlayer(player.time());
       }
       if (closed) return;
@@ -245,7 +255,8 @@ export async function editorView(view, state, id) {
     seekBy: (step) => (calibrating ? false : player.seek(player.time() + step)),
     segment: (direction) => (calibrating || !tape.segments.length ? false : jump(direction)),
     cut: () => (calibrating ? false : cut()),
-    undo, redo,
+    undo: () => (calibrating ? false : undo()),
+    redo: () => (calibrating ? false : redo()),
   });
   return () => {
     unlisten();

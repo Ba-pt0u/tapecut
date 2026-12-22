@@ -80,7 +80,8 @@ older file stays.
 
 ## Playback
 Formats the browser cannot read (AVI, DV, MPEG-2...) are converted on the fly. **Make a lighter proxy** creates a seekable copy, stored with tapecut's data.
-On macOS a proxy may be required.
+On macOS a proxy may be required. The
+macOS window needs Safari 16 or later.
 
 ## Your data
 | System | Settings, profiles, proxies, log |

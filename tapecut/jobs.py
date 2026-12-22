@@ -54,6 +54,8 @@ class Queue:
         with self.changed:
             for job in self.jobs:
                 if (job["kind"], job["tape"]) == (kind, tape_id) and job["status"] in ("queued", "running"):
+                    if job["options"] != options:
+                        raise ValueError("this tape is already queued with another camcorder")
                     return job
             job = {"id": uuid.uuid4().hex[:12], "kind": kind, "tape": tape_id, "options": options,
                    "status": "queued", "progress": 0.0, "error": ""}
@@ -114,8 +116,9 @@ class Queue:
         remaining = estimator()
 
         def progress(value):
-            job["progress"] = round(value, 3)
-            job["remaining"] = remaining(value)
+            with self.changed:  # the API copies and saves jobs meanwhile
+                job["progress"] = round(value, 3)
+                job["remaining"] = remaining(value)
 
         def cancelled():
             return self.stopping or job["id"] in self.cancelling
@@ -138,4 +141,5 @@ class Queue:
         reads = detect.scan(source, info, profile, tape["reads"],
                             lambda r: project.update(tape_id, reads=r), progress, cancelled)
         if not cancelled():
-            project.update(tape_id, segments=detect.segments(source, info, reads), analysed=True)
+            segments = detect.segments(source, info, reads)
+            project.update(tape_id, segments=segments, analysed=True, revision=tape.get("revision", 0) + 1)

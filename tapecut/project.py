@@ -50,12 +50,18 @@ def register(path: Path) -> dict:
         return save(project)
 
 
+def exported(project: dict, segment: dict, settings) -> bool:
+    """Whether the clip of a segment was written and is still there."""
+    target = project["exports"].get(export_key(segment, settings))
+    return bool(target) and Path(target).is_file()
+
+
 def summary(project: dict, settings) -> dict:
     kept = [s for s in project["segments"] if not s.get("skip")]
     return {"id": project["id"], "name": project["name"], "source": project["source"],
             "info": project["info"], "analysed": project["analysed"], "profile": project["profile"],
             "segments": len(project["segments"]), "kept": len(kept),
-            "done": sum(bool(project["exports"].get(export_key(s, settings))) for s in kept)}
+            "done": sum(exported(project, s, settings) for s in kept)}
 
 
 def scan(settings) -> list:

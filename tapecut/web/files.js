@@ -6,7 +6,8 @@ import { ACTIVE, jobRow, updateJobRows } from "./jobs.js";
 /** What the tape needs next. */
 function progressOf(file) {
   if (!file.segments) return file.analysed ? "statusEmpty" : "statusNew";
-  return file.kept > 0 && file.done === file.kept ? "statusExported" : "statusReview";
+  if (!file.kept) return "statusSkipped";
+  return file.done === file.kept ? "statusExported" : "statusReview";
 }
 
 /** Shown until folders are chosen: the three things to do, in order. */
@@ -46,7 +47,9 @@ export async function filesView(view, state) {
   view.append(!sources.length || !output ? welcome(state.settings) : "", toolbar, list);
 
   const activeJob = (id) => jobs.findLast((j) => j.tape === id && ACTIVE.includes(j.status));
-  const chosen = () => files.filter((f) => selected.has(f.id) && !activeJob(f.id));
+  // a proxy being made does not prevent detecting or exporting
+  const chosen = () => files.filter((f) => selected.has(f.id)
+    && !jobs.some((j) => j.tape === f.id && j.kind !== "proxy" && ACTIVE.includes(j.status)));
   const eligible = {
     detect: () => (profiles.length && state.ocr ? chosen() : []),
     export: () => (output ? chosen().filter((f) => f.kept > f.done) : []),
@@ -55,15 +58,18 @@ export async function filesView(view, state) {
   async function batch(kind) {
     const tapes = eligible[kind]();
     if (kind === "detect" && tapes.some((f) => f.segments) && !confirm(t("overwriteBatch"))) return;
-    for (const file of tapes) {
-      const known = profiles.some((p) => p.id === file.profile);
-      await api("POST", "jobs", { kind, id: file.id,
-        ...(kind === "detect" && { profile: known ? file.profile : camcorder.value }) });
+    try {
+      for (const file of tapes) {
+        const known = profiles.some((p) => p.id === file.profile);
+        await api("POST", "jobs", { kind, id: file.id,
+          ...(kind === "detect" && { profile: known ? file.profile : camcorder.value }) });
+        selected.delete(file.id); // so that trying again does not queue it twice
+      }
+    } finally { // show what was queued, even if a later request failed
+      jobs = (await api("GET", "jobs")).jobs;
+      draw();
+      poll();
     }
-    selected.clear();
-    jobs = (await api("GET", "jobs")).jobs;
-    draw();
-    poll();
   }
 
   function card(file) {
@@ -112,11 +118,15 @@ export async function filesView(view, state) {
     if (focused) list.querySelector(`[data-focus="${focused}"]`)?.focus({ preventScroll: true });
   }
 
+  let scans = 0;
   async function scan() {
+    const mine = ++scans;
     scanButton.disabled = true;
     try {
-      ({ files } = await api("POST", "scan"));
-      if (!closed) draw();
+      const found = await api("POST", "scan");
+      if (closed || mine !== scans) return; // a newer scan will answer
+      files = found.files;
+      draw();
     } finally {
       scanButton.disabled = false;
     }

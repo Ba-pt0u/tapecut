@@ -324,17 +324,23 @@ def get_file(request, tape_id):
     settings = config.load()
     tape["direct"] = media.plays_in_browser(tape["info"])
     tape["proxy"] = proxy.path(tape_id, settings.proxy_height).is_file()
-    tape["exported"] = [bool(tape["exports"].get(project.export_key(s, settings)))
-                        for s in tape["segments"]]
+    tape["exported"] = [project.exported(tape, s, settings) for s in tape["segments"]]
     del tape["reads"]
     return tape
 
 
 @route("PUT", r"/api/files/(\w+)/segments")
 def put_segments(request, tape_id):
-    tape = project.load(tape_id)
-    segments = project.clean_segments(request.body()["segments"], tape["info"]["duration"])
-    project.update(tape_id, segments=segments)
+    body = request.body()
+    with project.lock:
+        tape = project.load(tape_id)
+        # a page opened before a detection must not overwrite its result
+        busy = any(j["kind"] == "detect" and j["tape"] == tape_id and j["status"] in ("queued", "running")
+                   for j in request.server.queue.list())
+        if busy or body.get("revision", tape.get("revision", 0)) != tape.get("revision", 0):
+            raise Error(409, "the dates of this tape are being or were just detected: your change was not saved")
+        segments = project.clean_segments(body["segments"], tape["info"]["duration"])
+        project.update(tape_id, segments=segments)
     return get_file(request, tape_id)
 
 

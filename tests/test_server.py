@@ -73,6 +73,7 @@ class Api(unittest.TestCase):
         self.assertEqual(self.call("PUT", f"{base}/segments",
                                    {"segments": [{"start": 3, "end": 99}]})[0], 400)
         self.assertEqual(self.call("GET", f"{base}/frame?t=1")[1][:2], b"\xff\xd8")
+        self.assertEqual(self.call("PUT", f"{base}/segments", {"segments": [], "revision": 7})[0], 409)
         self.assertEqual(self.call("GET", f"{base}/thumb?t=99")[1][:2], b"\xff\xd8")
         status, part = self.call("GET", f"{base}/video", headers={"Range": "bytes=0-9"})
         self.assertEqual((status, len(part)), (206, 10))
