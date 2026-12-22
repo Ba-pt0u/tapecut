@@ -45,6 +45,14 @@ recognition-only can work on a tighter box.
 `rapidocr-onnxruntime` does not support Python 3.13+. Evaluate its successor package
 `rapidocr` before freezing the desktop builds.
 
+## Implementation status
+The pipeline applies the rules below. Its thresholds were only checked on synthetic
+tapes: presence gate at 30 % of the calibration frame's score (`profiles.py`), OCR skipped
+while the box is unchanged (`UNCHANGED` in `detect.py`), constants in `segment.py`.
+
+The successor package `rapidocr` passes the synthetic pipeline test on Python 3.13 and
+ships its models in the wheel. It has not been compared on real footage.
+
 ## What the earlier prototype taught
 - Median of 5 fps over 2 s, sliding by 1 s: the moving picture blurs out, the stamp stays.
 - Presence gate: horizontal Sobel on the box, count pixels with |gradient| > 200.

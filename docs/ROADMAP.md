@@ -31,22 +31,28 @@ self-hosting.
 |---|---|---|
 | M0 | Engine, CLI, evaluation metrics, tests, CI | done |
 | M1 | Choose how to read the stamp | done, see DATE-DETECTION.md |
-| M2 | Detection pipeline, calibration, HTTP API, UI, job queue, state | next |
-| M3 | Docker image published on GHCR | |
+| M2 | Detection pipeline, calibration, HTTP API, UI, job queue, state | built, tested on synthetic data only; see DATA-TASKS.md |
+| M3 | Docker image published on GHCR | next |
 | M4 | Desktop apps from a CI matrix (Windows, macOS arm64 + x86_64, Linux) | |
 | M5 | Docs, synthetic fixtures, first release | |
 
-## M2, in suggested order
-1. `tapecut/stamp.py`: presence gate + OCR reader on a calibrated box (see DATE-DETECTION.md).
-2. Segmentation: reads to date segments, boundaries snapped to scene cuts. Score with
-   `tapecut/evaluate.py`.
-3. Camcorder profiles and assisted calibration: the user boxes the date and types it
-   once; store box, day/month order and layout; reusable across tapes.
-4. Project state: keyed by content hash (`media.fingerprint`), schema version, atomic
-   writes; job queue; resume per segment.
-5. HTTP API and UI: file list, player, timeline with editable segments (cut, merge,
-   title, date, place with geocoding suggestions), export, retag metadata of exported
-   clips, settings screen (folders, naming template, profile, hardware, proxy).
+## M2 layout
+| Module | Role |
+|---|---|
+| `tapecut/frames.py` | ffmpeg decoding: median frames, scene cuts, stills |
+| `tapecut/stamp.py` | presence gate, OCR readers, date parsing |
+| `tapecut/segment.py` | reads to segments (pure functions) |
+| `tapecut/profiles.py` | camcorder calibration |
+| `tapecut/detect.py` | pipeline, resumable |
+| `tapecut/project.py`, `jobs.py` | state per content hash, persisted queue |
+| `tapecut/server.py`, `tapecut/web/` | HTTP API (standard library) and UI |
+
+## M3 notes
+- Install the `ocr` extra in the image; `opencv-python` (pulled by the OCR package) needs
+  system libraries that the slim base lacks.
+- Run `serve --host 0.0.0.0 --port 8000`, with `TAPECUT_PASSWORD` mandatory and
+  `TAPECUT_ROOTS=/videos:/output`.
+- Basic auth has no rate limit and no TLS: document a reverse proxy.
 
 ## Security and robustness checklist
 - Desktop server: bind 127.0.0.1 on a random port, per-launch token, check the Host header.
@@ -61,4 +67,5 @@ self-hosting.
   AV1 fall back to the CPU there.
 - Hardware encode backends other than VAAPI H.264 have not been tested on real devices.
 - Hardware decoding is not implemented yet.
-- The settings `proxy_height` exists but nothing uses it yet.
+- A live-converted stream cannot be sought with the video element's own bar: use the timeline.
+- Calibration is manual; there is no automatic box proposal.

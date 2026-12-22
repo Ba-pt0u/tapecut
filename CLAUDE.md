@@ -17,5 +17,6 @@ Read `docs/ROADMAP.md` first (state, next steps, requirements), then
 
 ## Evaluation data
 The real-footage ground truth is private and stays on the maintainer's server; a cloud
-session cannot reach it. Develop against synthetic data, then ask the maintainer to run
-`GT_DIR=... python tools/bench_readers.py` and report the aggregate figures.
+session cannot reach it. Develop against synthetic data (`tools/make_synthetic.py`); work
+that needs real footage is listed in `docs/DATA-TASKS.md`, done on the machine that has it
+and contributed through `data/<topic>` branches.
