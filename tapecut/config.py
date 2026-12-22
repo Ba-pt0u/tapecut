@@ -29,6 +29,8 @@ class Settings:
     hardware: str = "auto"
     deinterlace: str = "auto"
     proxy_height: int = 480
+    geocoding: bool = False  # sends the typed place to a third party
+    language: str = ""
 
 
 def write_json(path: Path, value) -> None:
@@ -39,11 +41,15 @@ def write_json(path: Path, value) -> None:
     os.replace(tmp, path)
 
 
+def read_json(path: Path, default):
+    if not path.exists():
+        return default
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
 def load(path: Path | None = None) -> Settings:
     path = path or data_dir() / "settings.json"
-    if not path.exists():
-        return Settings()
-    raw = json.loads(path.read_text(encoding="utf-8"))
+    raw = read_json(path, {})
     known = {f.name for f in fields(Settings)}
     return Settings(**{k: v for k, v in raw.items() if k in known})
 
