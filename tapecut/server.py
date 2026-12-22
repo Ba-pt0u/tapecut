@@ -352,6 +352,14 @@ def frame(request, tape_id):
     request._send(200, data, "image/jpeg")
 
 
+@route("GET", r"/api/files/(\w+)/thumb")
+def thumb(request, tape_id):
+    tape = project.load(tape_id)
+    at = min(float(request.query.get("t", 0)), max(0.0, tape["info"]["duration"] - 0.5))
+    data = frames.thumbnail(project.source_of(tape), at, tape["info"])
+    request._send(200, data, "image/jpeg", {"Cache-Control": "private, max-age=86400"})
+
+
 @route("GET", r"/api/files/(\w+)/video")
 def video(request, tape_id):
     tape = project.load(tape_id)

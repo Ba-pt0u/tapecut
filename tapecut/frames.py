@@ -55,6 +55,18 @@ def scene_cuts(source, start: float, duration: float):
     return [start + float(t) for t in re.findall(r"pts_time:\s*([\d.]+)", run.stderr)]
 
 
+def thumbnail(source, at: float, info: dict, width: int = 160) -> bytes:
+    """A small picture for the segment list, with the shape of the displayed picture."""
+    height = round(width / (info.get("aspect") or info["width"] / info["height"]) / 2) * 2
+    data = media_run(
+        [tool("ffmpeg"), "-v", "error", "-nostdin", "-ss", f"{max(0.0, at):.3f}", "-i", str(source),
+         "-frames:v", "1", "-vf", f"scale={width}:{height}", "-f", "image2", "-c:v", "mjpeg", "-q:v", "5", "-"],
+        capture_output=True).stdout
+    if not data:
+        raise ValueError(f"no frame at {at:.1f} s")
+    return data
+
+
 def jpeg(source, at: float, median: bool = False, info: dict | None = None) -> bytes:
     """One frame as JPEG; with median, what the date reader sees (grayscale)."""
     at = max(0.0, at)

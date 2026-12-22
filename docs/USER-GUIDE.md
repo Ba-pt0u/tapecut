@@ -45,10 +45,12 @@ A blinking stamp can be missed. If calibration fails, pick a moment with a calme
 
 ## 3. Detect and check
 **Detect dates** reads the whole tape; this takes a while, and resumes if you close tapecut.
-Then:
-- click a start time or the timeline to jump there;
+Each segment has a card with a picture. Then:
+- click the picture or the timeline to jump there;
+- drag a boundary on the timeline to move it (or select it and use the arrow keys, with
+  Shift for bigger steps);
 - correct a date (`YYYY`, `YYYY-MM` or `YYYY-MM-DD`), add a title and a place;
-- **Cut here** splits at the current position, **⤒** merges with the previous segment;
+- **Cut here** splits at the current position, **Merge with previous** joins two segments;
 - tick **Skip** for parts you do not want.
 
 | Mark | Meaning |

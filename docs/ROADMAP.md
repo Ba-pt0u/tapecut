@@ -58,7 +58,8 @@ Guiding rule: stay a small tool that does one thing. Ideas are ordered by value 
 | 1 | Detect and export several tapes in one click | the usual workflow |
 | 2 | Pin build inputs with checksums | reproducible, safer releases |
 | 2 | Run the UI flow in CI with a browser | catch interface regressions |
-| 2 | Undo in the segment editor; drag boundaries on the timeline | comfort |
+| 2 | Undo and keyboard shortcuts in the editor | comfort |
+| 2 | Tape list with pictures and state, time remaining, first-run guidance | comfort |
 | 3 | Clock-time stamps to order clips within a day | finer splitting |
 | 3 | Signed and notarised desktop builds | no warning at first start (paid certificates) |
 
