@@ -1,0 +1,83 @@
+name: desktop
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths: ["tapecut/**", "packaging/**", "pyproject.toml", ".github/workflows/build.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-22.04, name: linux-x86_64}
+          - {os: windows-latest, name: windows-x86_64}
+          - {os: macos-15, name: macos-arm64}
+          - {os: macos-15-intel, name: macos-x86_64}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Install
+        shell: bash
+        run: |
+          pip install ".[ocr,desktop]" pyinstaller
+          pip uninstall -y opencv-python
+          pip install --force-reinstall --no-deps opencv-python-headless
+      - run: python packaging/fetch_ffmpeg.py
+      - run: pyinstaller --noconfirm packaging/tapecut.spec
+      - name: Self test the packaged application
+        shell: bash
+        env:
+          TAPECUT_LOG: ${{ github.workspace }}/selftest.log
+        run: |
+          case "$RUNNER_OS" in
+            macOS) app=dist/tapecut.app/Contents/MacOS/tapecut ;;
+            Windows) app=dist/tapecut/tapecut.exe ;;
+            *) app=dist/tapecut/tapecut ;;
+          esac
+          code=0
+          "$app" selftest || code=$?
+          cat selftest.log
+          exit $code
+      - name: Package
+        shell: bash
+        run: |
+          mkdir out
+          name="tapecut-${{ matrix.name }}"
+          case "$RUNNER_OS" in
+            macOS)
+              codesign --force --deep --sign - dist/tapecut.app
+              ditto -c -k --keepParent dist/tapecut.app "out/$name.zip" ;;
+            Windows) (cd dist && 7z a "../out/$name.zip" tapecut) ;;
+            *) packaging/appimage.sh "out/$name.AppImage" ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: out/*
+          retention-days: 7
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {path: out, merge-multiple: true}
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd out && sha256sum * > SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" out/* --title "tapecut $GITHUB_REF_NAME" \
+            --notes-file docs/RELEASE-NOTES.md --verify-tag
