@@ -35,7 +35,11 @@ async function route() {
       const close = await editorView(box, state, id);
       if (mine === latest) leave = close;
       else close();
-    } else await filesView(box, state);
+    } else {
+      const close = await filesView(box, state);
+      if (mine === latest) leave = close;
+      else close();
+    }
   } catch (error) {
     notify(error.message);
   }

@@ -1,6 +1,7 @@
 """One background worker and a persisted queue: an interrupted job resumes at start-up."""
 
 import threading
+import time
 import traceback
 import uuid
 
@@ -9,6 +10,21 @@ from . import config, detect, profiles, project, proxy
 SCHEMA = 1
 KINDS = ("detect", "export", "proxy")
 KEEP = 50  # finished jobs remembered
+SETTLE = 5  # seconds of work before the time remaining is worth showing
+
+
+def estimator(clock=time.monotonic):
+    """Seconds remaining, from the speed seen since the first report (a resumed job starts midway)."""
+    first = []
+
+    def remaining(value):
+        now = clock()
+        if not first:
+            first.extend((now, value))
+        elapsed, gained = now - first[0], value - first[1]
+        return round((1 - value) * elapsed / gained) if elapsed >= SETTLE and gained > 0 else None
+
+    return remaining
 
 
 class Queue:
@@ -87,6 +103,7 @@ class Queue:
             with self.changed:
                 if not self.stopping:
                     job.update(status=status, error=error)
+                    job.pop("remaining", None)
                     self.cancelling.discard(job["id"])
                     self._save()
 
@@ -94,8 +111,11 @@ class Queue:
         settings = config.load()
         tape_id = job["tape"]
 
+        remaining = estimator()
+
         def progress(value):
             job["progress"] = round(value, 3)
+            job["remaining"] = remaining(value)
 
         def cancelled():
             return self.stopping or job["id"] in self.cancelling

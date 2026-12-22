@@ -64,7 +64,9 @@ class Api(unittest.TestCase):
             "sources": [str(self.root / "videos")], "output": str(self.root / "out"),
             "hardware": "none", "profile": "compatible"})
         self.assertEqual(status, 200)
-        tape_id = self.call("POST", "/api/scan", {})[1]["files"][0]["id"]
+        found = self.call("POST", "/api/scan", {})[1]["files"][0]
+        self.assertEqual((found["segments"], found["kept"], found["done"]), (0, 0, 0))
+        tape_id = found["id"]
         base = f"/api/files/{tape_id}"
         segments = [{"start": 0, "end": 2, "date": "1998-05-30"}, {"start": 2, "end": 4, "date": ""}]
         self.assertEqual(self.call("PUT", f"{base}/segments", {"segments": segments})[0], 200)

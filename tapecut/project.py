@@ -50,20 +50,22 @@ def register(path: Path) -> dict:
         return save(project)
 
 
-def summary(project: dict) -> dict:
+def summary(project: dict, settings) -> dict:
+    kept = [s for s in project["segments"] if not s.get("skip")]
     return {"id": project["id"], "name": project["name"], "source": project["source"],
-            "info": project["info"], "analysed": project["analysed"],
-            "segments": len(project["segments"]), "exported": len(project["exports"])}
+            "info": project["info"], "analysed": project["analysed"], "profile": project["profile"],
+            "segments": len(project["segments"]), "kept": len(kept),
+            "done": sum(bool(project["exports"].get(export_key(s, settings))) for s in kept)}
 
 
-def scan(folders, output: str = "") -> list:
+def scan(settings) -> list:
     found = []
-    exported = Path(output).resolve() if output else None
-    for path in media.scan(folders):
+    exported = Path(settings.output).resolve() if settings.output else None
+    for path in media.scan(settings.sources):
         if exported and path.resolve().is_relative_to(exported):
             continue  # exported clips are not tapes, even with the output inside a source
         try:
-            found.append(summary(register(path)))
+            found.append(summary(register(path), settings))
         except Exception as error:  # a broken file must not hide the others
             found.append({"id": "", "name": path.name, "source": str(path), "error": str(error)[-300:]})
     return found

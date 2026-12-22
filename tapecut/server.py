@@ -315,8 +315,7 @@ def browse(request):
 
 @route("POST", r"/api/scan")
 def scan(request):
-    settings = config.load()
-    return {"files": project.scan(settings.sources, settings.output)}
+    return {"files": project.scan(config.load())}
 
 
 @route("GET", r"/api/files/(\w+)")

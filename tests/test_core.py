@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tapecut import config, evaluate, export, media, naming
+from tapecut import config, evaluate, export, jobs, media, naming
 
 
 class Naming(unittest.TestCase):
@@ -58,6 +58,17 @@ class Export(unittest.TestCase):
                 self.assertAlmostEqual(info["duration"], 2, delta=0.3)
             self.assertEqual(len(list(Path(tmp, "out").iterdir())), 3)
             self.assertEqual(media.fingerprint(source), before)
+
+
+class EstimateTest(unittest.TestCase):
+    def test_time_remaining(self):
+        now = [100.0]
+        remaining = jobs.estimator(lambda: now[0])
+        self.assertIsNone(remaining(0.5))  # resumed midway
+        now[0] += 2
+        self.assertIsNone(remaining(0.55))  # too early to tell
+        now[0] += 8
+        self.assertEqual(remaining(0.6), 40)
 
 
 if __name__ == "__main__":
