@@ -58,8 +58,10 @@ ships its models in the wheel. It has not been compared on real footage.
 - Presence gate: horizontal Sobel on the box, count pixels with |gradient| > 200.
 - A read counts only when identical reads repeat (gap <= 3 s); years with very few reads
   compared with the dominant one are misreads.
-- Aggregate in 10 s buckets; drop runs seen fewer than 3 times; absorb a short (<= 150 s)
-  run surrounded by the same date on both sides.
+- Aggregate in 10 s buckets; drop runs seen fewer than 3 times; runs of one date no more than
+  150 s apart are joined, absorbing whatever short runs lie between.
+- No date read for more than 180 s: the stretch is left undated, mid-tape or at the tail
+  (a shorter unstamped tail keeps the previous date).
 - Boundaries: midpoint between two date runs, snapped to a scene cut within 15 s
   (ffmpeg `select='gt(scene,0.3)'` at 160x120).
 - Tapes can start without a stamp: keep that head as its own segment (threshold 60 s).
@@ -73,7 +75,7 @@ ships its models in the wheel. It has not been compared on real footage.
 |---|---|---|
 | 576p, 64 min | 2118 s | 530 s |
 | 576p, 98 min | not measured | 467 s |
-| 1080p, 64 min | not measured | 1354 s |
+| 1080p, 64 min | not measured | 1354 s (474 s once scaled to 720x576) |
 
 Segments on the first video are identical before and after.
 
