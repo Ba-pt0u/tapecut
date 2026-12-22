@@ -1,0 +1,61 @@
+# Date-stamp detection
+
+## M1 comparison
+Real set: 96 frames (2 s median, grayscale) from one camcorder, 40 with a date, labelled
+by eye. Synthetic set: 60 stamps in other fonts and formats. CPU only.
+
+| Reader | Real: correct / 40 | wrong | false positives / 56 | Synthetic / 60 | Time per frame |
+|---|---|---|---|---|---|
+| Glyph templates (hand-built for this camcorder) | 36 | 1 | 0 | 0 | 2 ms |
+| RapidOCR, full frame | 11 | 0 | 0 | 40 (1 wrong) | 0.4 s |
+| Tesseract, thresholded lower half | 5 | 1 | 0 | 11 | 0.17 s |
+| **RapidOCR, known box, upscaled x2, with detection** | **39** | **0** | **0** | not measured | 1.3 s |
+| RapidOCR, known box x1, with detection | 37 | 0 | 0 | not measured | 1.2 s |
+| RapidOCR, known box x2, recognition only | 24 | 0 | 0 | not measured | 0.03 s |
+
+Timings come from an old desktop CPU limited to 7 threads.
+
+Caveats: most dated frames were selected by the template method's own presence gate, which
+favours it; a single real camcorder; the box used for the "known box" rows was chosen by
+hand for that camcorder (x 330-710, y 455-520 on a 720x576 frame).
+
+## Decision
+Calibrate the box once per camcorder, then run generic OCR (with its text detector) on
+that box. No per-camcorder templates, no model training needed for now.
+
+The best preprocessing is **not** universal. `tools/bench_readers.py` (synthetic stamps,
+different from the M1 synthetic set above) gives:
+
+| `tools/bench_readers.py` | full frame | known box x2 |
+|---|---|---|
+| Real set (40 dated) | 11 correct, 0 wrong | 39 correct, 0 wrong |
+| Synthetic (60) | 46 correct, 0 wrong | 37 correct, 5 wrong |
+
+So calibration should try several readers (scales, padding, full frame) on the frames
+around the one the user typed, and keep the one that returns the typed date most often.
+Requiring repeated identical reads (below) filters isolated misreads.
+
+To keep it fast, only call OCR when the cheap presence gate fires, and about once per
+second or when the box content changes.
+
+Open: automatic box proposal (full-frame OCR is weak; try upscaled corners and bands over
+many frames and keep the position that repeatedly parses as a date), and whether
+recognition-only can work on a tighter box.
+
+`rapidocr-onnxruntime` does not support Python 3.13+. Evaluate its successor package
+`rapidocr` before freezing the desktop builds.
+
+## What the earlier prototype taught
+- Median of 5 fps over 2 s, sliding by 1 s: the moving picture blurs out, the stamp stays.
+- Presence gate: horizontal Sobel on the box, count pixels with |gradient| > 200.
+- A read counts only when identical reads repeat (gap <= 3 s); years with very few reads
+  compared with the dominant one are misreads.
+- Aggregate in 10 s buckets; drop runs seen fewer than 3 times; absorb a short (<= 150 s)
+  run surrounded by the same date on both sides.
+- Boundaries: midpoint between two date runs, snapped to a scene cut within 15 s
+  (ffmpeg `select='gt(scene,0.3)'` at 160x120).
+- Tapes can start without a stamp: keep that head as its own segment (threshold 60 s).
+- The same screen position may show a clock only (HH:MM:SS): that is not a date.
+- Layouts seen: `31  7 1999` (spaced, no separators), `25.12.1996` with the time on the
+  line above, `1. 1.2000`. Default camcorder dates such as 1 January usually mean an
+  unset clock: flag them for review.

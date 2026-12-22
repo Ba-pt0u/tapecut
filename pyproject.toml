@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tapecut"
+dynamic = ["version"]
+description = "Split digitised home videos by recording date"
+requires-python = ">=3.11"
+license = "GPL-3.0-or-later"
+readme = "README.md"
+
+[project.optional-dependencies]
+ocr = ["rapidocr-onnxruntime; python_version < '3.13'", "opencv-python-headless", "numpy"]
+
+[project.scripts]
+tapecut = "tapecut.cli:main"
+
+[tool.setuptools]
+packages = ["tapecut"]
+
+[tool.setuptools.dynamic]
+version = { attr = "tapecut.__version__" }
