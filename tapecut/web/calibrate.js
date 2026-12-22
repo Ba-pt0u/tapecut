@@ -5,6 +5,8 @@ import { t } from "./i18n.js";
 /** Replaces the player with a still frame on which the user boxes the date. */
 export function calibrator(tape, at, done) {
   const image = h("img", { src: `/api/files/${tape.id}/frame?median=1&t=${at.toFixed(2)}`, alt: "" });
+  // the frame is analysed at a fixed size: give it back the shape of the picture
+  image.style.aspectRatio = tape.info.aspect || tape.info.width / tape.info.height;
   const mark = h("div", { className: "selection", hidden: true });
   const date = h("input", { type: "date", required: true });
   const name = h("input", { type: "text", placeholder: t("profileName") });

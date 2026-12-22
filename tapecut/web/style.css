@@ -9,6 +9,7 @@ main { max-width: 70rem; margin: 0 auto; padding: 1rem; }
 #notice { margin: 0; padding: .5rem 1rem; background: var(--soft); border-bottom: 2px solid var(--warn); }
 button, input, select { font: inherit; padding: .3rem .6rem; }
 button.primary { background: var(--accent); color: #fff; border: 1px solid var(--accent); border-radius: 4px; }
+button.primary:disabled { opacity: .45; }
 .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .6rem 0; }
 .scroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }

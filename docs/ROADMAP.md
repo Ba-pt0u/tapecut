@@ -70,5 +70,6 @@ Out of scope: video restoration, a media library, cloud sync, user accounts.
 - Hardware encode backends other than VAAPI H.264 have not been tested on real devices.
 - Hardware decoding is not implemented.
 - A blinking stamp can be erased by the 2 s median.
+- Analysis frames are not deinterlaced (export and proxy are); effect not measured.
 - A live-converted stream cannot be sought with the video element's own bar: use the timeline.
 - Calibration is manual; there is no automatic box proposal.

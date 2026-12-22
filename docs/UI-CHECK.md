@@ -20,6 +20,8 @@ One 404 appeared in the browser console; its URL was not recorded (probably the 
 `index.html` declares none).
 
 ## To fix
+The first two points were fixed afterwards; the third is in the roadmap.
+
 - A disabled `button.primary` (Detect, Export) looks the same as an enabled one
   (`web/style.css` has no `:disabled` rule for it).
 - The calibration preview is shown at 720x576 without the pixel aspect ratio, so 4:3
