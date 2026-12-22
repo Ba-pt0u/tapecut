@@ -35,9 +35,9 @@ The desktop builds are not signed: see [first start](docs/USER-GUIDE.md#first-st
 
 Full instructions: [user guide](docs/USER-GUIDE.md).
 
-| Calibration | Settings |
-|---|---|
-| ![Boxing the date](docs/screenshots/calibrate.png) | ![Settings](docs/screenshots/settings.png) |
+| Tape list | Calibration | Settings |
+|---|---|---|
+| ![Tape list](docs/screenshots/tapes.png) | ![Boxing the date](docs/screenshots/calibrate.png) | ![Settings](docs/screenshots/settings.png) |
 
 ## Project
 - [Contributing](CONTRIBUTING.md) · [Roadmap](docs/ROADMAP.md) · [Code audit](docs/AUDIT.md)

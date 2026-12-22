@@ -1,9 +1,14 @@
-First release.
+A redesigned interface.
 
-- Detects the recording date burned into the picture, after a one-off camcorder calibration.
-- Timeline editor, export to H.264 / HEVC / AV1 with metadata, English and French.
-- Desktop packages for Windows, macOS (Apple Silicon and Intel) and Linux; Docker image
-  (amd64, arm64) on ghcr.io.
+- Editor: player and segments side by side, three visible steps, a timeline showing the dates
+  whose boundaries can be dragged, a picture for each segment, own playback controls.
+- Undo, redo and keyboard shortcuts.
+- Tape list with pictures and state; detect or export several tapes at once.
+- Time remaining during long jobs, and guidance at the first start.
+- Fixes: two pages drawn over each other, focus lost between fields, wrong duration shown
+  while a tape is converted on the fly.
+
+Projects and settings from 1.0.0 are kept.
 
 The desktop packages are not signed: see the user guide for the first start. Check the
 segments before relying on them.

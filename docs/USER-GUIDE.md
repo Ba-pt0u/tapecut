@@ -35,6 +35,10 @@ tapecut itself does not encrypt traffic.
 | Deinterlace | leave on Automatic |
 | Place lookup | off by default: when on, the text you type is sent to OpenStreetMap |
 
+On the first start, the **Tapes** page shows what to do. It lists your tapes with their
+state; tick several of them to detect or export them in one go. Detection of several tapes
+uses each tape's camcorder, or the one selected next to the buttons.
+
 ## 2. Calibrate the camcorder (once)
 1. Open a tape and pause where the date is clearly visible.
 2. **Calibrate camcorder**, draw a box around the date with a little margin.
@@ -44,14 +48,24 @@ The profile is reused for every tape recorded with the same camcorder and stamp 
 A blinking stamp can be missed. If calibration fails, pick a moment with a calmer background or enlarge the box.
 
 ## 3. Detect and check
-**Detect dates** reads the whole tape; this takes a while, and resumes if you close tapecut.
+**Detect dates** reads the whole tape; this takes a while (the time remaining is shown), and
+resumes if you close tapecut.
 Each segment has a card with a picture. Then:
 - click the picture or the timeline to jump there;
 - drag a boundary on the timeline to move it (or select it and use the arrow keys, with
   Shift for bigger steps);
 - correct a date (`YYYY`, `YYYY-MM` or `YYYY-MM-DD`), add a title and a place;
 - **Cut here** splits at the current position, **Merge with previous** joins two segments;
-- tick **Skip** for parts you do not want.
+- tick **Skip** for parts you do not want;
+- **Undo** and **Redo** apply to what you changed since you opened the tape.
+
+| Key | Action |
+|---|---|
+| Space | play or pause |
+| ← → (with Shift) | move 5 s (30 s) |
+| ↑ ↓ | previous or next segment |
+| C | cut here |
+| Ctrl/⌘ Z, Ctrl/⌘ Shift Z | undo, redo |
 
 | Mark | Meaning |
 |---|---|
@@ -65,8 +79,7 @@ file names without encoding again. Changing start or end times needs a new expor
 older file stays.
 
 ## Playback
-Formats the browser cannot read (AVI, DV, MPEG-2...) are converted on the fly; move with
-the timeline. **Make a lighter proxy** creates a seekable copy, stored with tapecut's data.
+Formats the browser cannot read (AVI, DV, MPEG-2...) are converted on the fly. **Make a lighter proxy** creates a seekable copy, stored with tapecut's data.
 On macOS a proxy may be required.
 
 ## Your data
