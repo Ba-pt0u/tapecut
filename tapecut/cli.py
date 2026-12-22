@@ -3,7 +3,7 @@ import json
 from dataclasses import asdict
 from pathlib import Path
 
-from . import __version__, config, encode, export, media
+from . import __version__, config, encode, export, media, server
 
 
 def main(argv=None) -> int:
@@ -12,7 +12,7 @@ def main(argv=None) -> int:
     sub = parser.add_subparsers(dest="cmd", required=True)
     cfg = sub.add_parser("config", help="show or change settings")
     cfg.add_argument("--source", action="append")
-    for name in ("output", "name-template", "date-format", "hardware"):
+    for name in ("output", "name-template", "date-format", "hardware", "language"):
         cfg.add_argument(f"--{name}")
     cfg.add_argument("--profile", choices=encode.PROFILES)
     cfg.add_argument("--deinterlace", choices=("auto", "always", "never"))
@@ -22,6 +22,10 @@ def main(argv=None) -> int:
     exp = sub.add_parser("export", help="export segments described in a JSON file")
     exp.add_argument("video", type=Path)
     exp.add_argument("segments", type=Path, help='[{"start":0,"end":10,"date":"1998-05-30","title":""}]')
+    srv = sub.add_parser("serve", help="start the web interface")
+    srv.add_argument("--host", default="127.0.0.1")
+    srv.add_argument("--port", type=int, default=0, help="0 picks a free port")
+    srv.add_argument("--no-browser", action="store_true")
     args = parser.parse_args(argv)
     settings = config.load()
 
@@ -40,6 +44,8 @@ def main(argv=None) -> int:
     elif args.cmd == "encoders":
         for name, spec in encode.PROFILES.items():
             print(f"{name} ({spec['codec']}): {', '.join(encode.available(spec['codec'])) or 'CPU only'}")
+    elif args.cmd == "serve":
+        server.serve(args.host, args.port, not args.no_browser)
     elif args.cmd == "export":
         for i, segment in enumerate(json.loads(args.segments.read_text(encoding="utf-8")), 1):
             print(export.export_segment(args.video, segment, settings, i))
