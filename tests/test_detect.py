@@ -1,12 +1,13 @@
 import importlib.util
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from tapecut import detect, evaluate, media, profiles, segment, stamp
+from tapecut import detect, evaluate, frames, media, profiles, segment, stamp
 
 HAS_OCR = all(importlib.util.find_spec(m) for m in ("cv2", "numpy")) and bool(
     importlib.util.find_spec("rapidocr_onnxruntime") or importlib.util.find_spec("rapidocr"))
@@ -85,6 +86,14 @@ class Sampling(unittest.TestCase):
 
 @unittest.skipUnless(HAS_OCR, "OCR extra not installed")
 class Pipeline(unittest.TestCase):
+    def test_analysis_frames_have_one_size(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tape = Path(tmp) / "hd.avi"
+            subprocess.run([media.tool("ffmpeg"), "-v", "error", "-f", "lavfi", "-i",
+                            "testsrc=size=1920x1080:rate=5:duration=3", str(tape)], check=True)
+            _, frame = next(frames.medians(tape, media.probe(tape)))
+        self.assertEqual(frame.shape, (576, 720))
+
     def test_calibrate_then_segment(self):
         sys.path.insert(0, str(Path(__file__).parent.parent / "tools"))
         import make_synthetic

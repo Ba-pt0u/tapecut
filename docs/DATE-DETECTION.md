@@ -76,3 +76,8 @@ ships its models in the wheel. It has not been compared on real footage.
 | 1080p, 64 min | not measured | 1354 s |
 
 Segments on the first video are identical before and after.
+
+## Analysis frame size
+On a 1080p transfer of a standard-definition tape, 9 to 11 of 56 stamped frames were read at
+native resolution and 11 at 960x576; all 56 were read once the frame was scaled to 720x576.
+Every video is therefore analysed at 720x576 (`SIZE` in `frames.py`).
