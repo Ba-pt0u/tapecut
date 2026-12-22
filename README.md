@@ -1,41 +1,44 @@
 # tapecut
 
-Split digitised camcorder and VHS captures into one video per recording date, using
-the date stamp burned into the picture.
+Split digitised camcorder and VHS tapes into one video per recording date, using the date
+stamp burned into the picture. Everything runs on your machine.
 
-**Status: early development.** What works today: the engine and command line
-(settings, source scanning, naming templates, metadata, H.264 / HEVC / AV1 export
-with hardware detection). Not there yet: date detection, web interface, Docker
-image publication and desktop builds. See [docs/ROADMAP.md](docs/ROADMAP.md).
+![Editor: player, timeline and dated segments](docs/screenshots/editor.png)
 
-## Try it
+## Features
+- Show tapecut once where your camcorder prints the date; it finds the recording days.
+- Check and fix the segments on a timeline, add titles and places.
+- Export to H.264, HEVC or AV1, with hardware encoding when available.
+- File names from a template, date and place written into the video metadata.
+- Source videos are never modified.
+- Desktop app (Windows, macOS, Linux) and Docker image. English and French interface.
 
-Needs Python 3.11+ and `ffmpeg`/`ffprobe` on the PATH.
+On five real tapes from two camcorders, 99.4 to 99.9 % of the running time got the right
+date ([details](docs/DATE-DETECTION.md#evaluation-on-real-footage); three of them served to
+tune the rules). Other camcorders may do worse: check the segments before deleting
+anything. The screenshots show a generated test tape.
 
-```sh
-python -m tapecut config --source ~/Videos/tapes --output ~/Videos/clips
-python -m tapecut scan
-python -m tapecut encoders
-python -m tapecut export tape.avi segments.json
-```
+## Install
+| System | Get it |
+|---|---|
+| Windows | `tapecut-windows-x86_64.zip` from the [releases](../../releases), unzip, run `tapecut.exe` |
+| macOS | `tapecut-macos-arm64.zip` (Apple Silicon) or `-x86_64.zip` (Intel), unzip, open `tapecut.app` |
+| Linux | `tapecut-linux-x86_64.AppImage`, `chmod +x`, run |
+| Docker | `TAPECUT_PASSWORD=... docker compose up -d` with [compose.yaml](compose.yaml) |
 
-`segments.json` holds times in seconds and ISO dates (`YYYY`, `YYYY-MM` or `YYYY-MM-DD`):
+The desktop builds are not signed: see [first start](docs/USER-GUIDE.md#first-start).
 
-```json
-[{"start": 0, "end": 90, "date": "1998-05-30", "title": "Beach"}]
-```
+## Use
+1. **Settings**: choose the source folders and the destination.
+2. Open a tape, pause where the date shows, **Calibrate camcorder**.
+3. **Detect dates**, check the segments, **Export**.
 
-Or with Docker (local build):
+Full instructions: [user guide](docs/USER-GUIDE.md).
 
-```sh
-docker build -t tapecut .
-docker run --rm -v "$PWD/data:/data" -v "$PWD/videos:/videos" tapecut scan
-```
+| Calibration | Settings |
+|---|---|
+| ![Boxing the date](docs/screenshots/calibrate.png) | ![Settings](docs/screenshots/settings.png) |
 
-## Development
-
-```sh
-python -m unittest discover -s tests -v
-```
-
-Source files are never modified. License: GPL-3.0-or-later.
+## Project
+- [Contributing](CONTRIBUTING.md) · [Roadmap](docs/ROADMAP.md) · [Code audit](docs/AUDIT.md)
+- License: GPL-3.0-or-later. Packages include [FFmpeg](https://ffmpeg.org) (GPL).

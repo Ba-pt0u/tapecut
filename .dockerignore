@@ -1,3 +1,7 @@
 **
 !tapecut
+!docker
+!pyproject.toml
+!README.md
 tapecut/**/__pycache__
+tapecut/bin

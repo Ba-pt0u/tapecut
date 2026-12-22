@@ -25,6 +25,18 @@ def tool(name: str) -> str:
     raise RuntimeError(f"{name} not found")
 
 
+# a windowed application on Windows would otherwise flash a console per ffmpeg call
+_HIDDEN = {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0)} if os.name == "nt" else {}
+
+
+def run(cmd, **options):
+    return subprocess.run(cmd, **_HIDDEN, **options)
+
+
+def popen(cmd, **options):
+    return subprocess.Popen(cmd, **_HIDDEN, **options)
+
+
 def scan(folders):
     for folder in folders:
         for root, dirs, files in os.walk(folder):
@@ -46,8 +58,9 @@ def fingerprint(path: Path, chunk: int = 1 << 20) -> str:
 
 
 def probe(path: Path) -> dict:
-    out = subprocess.run(
-        [tool("ffprobe"), "-v", "error", "-of", "json", "-show_format", "-show_streams", str(path)],
+    out = run(
+        # a playlist disguised as a video must not make ffmpeg open other locations
+        [tool("ffprobe"), "-v", "error", "-protocol_whitelist", "file", "-of", "json", "-show_format", "-show_streams", str(path)],
         capture_output=True, text=True, check=True,
     ).stdout
     raw = json.loads(out)
@@ -61,9 +74,17 @@ def probe(path: Path) -> dict:
         "height": video["height"],
         "video_codec": video["codec_name"],
         "audio_codec": audio["codec_name"] if audio else None,
+        "aspect": _aspect(video),
         "interlaced": video.get("field_order") in ("tt", "bb", "tb", "bt"),
         "container": Path(path).suffix.lower().lstrip("."),
     }
+
+
+def _aspect(video: dict) -> float:
+    """Shape of the displayed picture: camcorder pixels are not square."""
+    num, _, den = video.get("sample_aspect_ratio", "").partition(":")
+    pixel = int(num) / int(den) if num.isdigit() and den.isdigit() and int(num) and int(den) else 1.0
+    return video["width"] * pixel / video["height"]
 
 
 def plays_in_browser(info: dict) -> bool:

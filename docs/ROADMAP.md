@@ -31,34 +31,45 @@ self-hosting.
 |---|---|---|
 | M0 | Engine, CLI, evaluation metrics, tests, CI | done |
 | M1 | Choose how to read the stamp | done, see DATE-DETECTION.md |
-| M2 | Detection pipeline, calibration, HTTP API, UI, job queue, state | next |
-| M3 | Docker image published on GHCR | |
-| M4 | Desktop apps from a CI matrix (Windows, macOS arm64 + x86_64, Linux) | |
-| M5 | Docs, synthetic fixtures, first release | |
+| M2 | Detection pipeline, calibration, HTTP API, UI, job queue, state | done; figures on real footage in DATE-DETECTION.md |
+| M3 | Docker image on GHCR | built in CI, published by a `v*` tag |
+| M4 | Desktop apps from a CI matrix (Windows, macOS arm64 + x86_64, Linux) | done, unsigned |
+| M5 | Docs, synthetic fixtures, first release | docs done; release pending |
 
-## M2, in suggested order
-1. `tapecut/stamp.py`: presence gate + OCR reader on a calibrated box (see DATE-DETECTION.md).
-2. Segmentation: reads to date segments, boundaries snapped to scene cuts. Score with
-   `tapecut/evaluate.py`.
-3. Camcorder profiles and assisted calibration: the user boxes the date and types it
-   once; store box, day/month order and layout; reusable across tapes.
-4. Project state: keyed by content hash (`media.fingerprint`), schema version, atomic
-   writes; job queue; resume per segment.
-5. HTTP API and UI: file list, player, timeline with editable segments (cut, merge,
-   title, date, place with geocoding suggestions), export, retag metadata of exported
-   clips, settings screen (folders, naming template, profile, hardware, proxy).
+## M2 layout
+| Module | Role |
+|---|---|
+| `tapecut/frames.py` | ffmpeg decoding: median frames, scene cuts, stills |
+| `tapecut/stamp.py` | presence gate, OCR readers, date parsing |
+| `tapecut/segment.py` | reads to segments (pure functions) |
+| `tapecut/profiles.py` | camcorder calibration |
+| `tapecut/detect.py` | pipeline, resumable |
+| `tapecut/project.py`, `jobs.py` | state per content hash, persisted queue |
+| `tapecut/server.py`, `tapecut/web/` | HTTP API (standard library) and UI |
 
-## Security and robustness checklist
-- Desktop server: bind 127.0.0.1 on a random port, per-launch token, check the Host header.
-- Guard every client-supplied path against traversal.
-- Docker: run as non-root with PUID/PGID.
-- Geocoding sends place text to a third party: make it explicit and optional.
-- Check metadata retention for each output container.
-- Releases: link the exact ffmpeg source (GPL); document how to open unsigned apps.
+## After 1.0
+Guiding rule: stay a small tool that does one thing. Ideas are ordered by value for effort.
+
+| Priority | Improvement | Why |
+|---|---|---|
+| 1 | Automatic box proposal (prototype exists on `data/detection-prototype`) | calibration without drawing |
+| 1 | Faster analysis: hardware decoding, recognition-only on a tight box | still 5 to 20 min per tape on an old CPU |
+| 2 | Handle blinking stamps (the 2 s median can erase them) | one late boundary seen on real footage |
+| 1 | Detect and export several tapes in one click | the usual workflow |
+| 2 | Pin build inputs with checksums | reproducible, safer releases |
+| 2 | Run the UI flow in CI with a browser | catch interface regressions |
+| 2 | Undo in the segment editor; drag boundaries on the timeline | comfort |
+| 3 | Clock-time stamps to order clips within a day | finer splitting |
+| 3 | Signed and notarised desktop builds | no warning at first start (paid certificates) |
+
+Out of scope: video restoration, a media library, cloud sync, user accounts.
 
 ## Known limits
 - Hardware encoding depends on the machine; old Intel iGPUs only do H.264, so HEVC and
   AV1 fall back to the CPU there.
 - Hardware encode backends other than VAAPI H.264 have not been tested on real devices.
-- Hardware decoding is not implemented yet.
-- The settings `proxy_height` exists but nothing uses it yet.
+- Hardware decoding is not implemented.
+- A blinking stamp can be erased by the 2 s median.
+- Analysis frames are not deinterlaced (export and proxy are); effect not measured.
+- A live-converted stream cannot be sought with the video element's own bar: use the timeline.
+- Calibration is manual; there is no automatic box proposal.

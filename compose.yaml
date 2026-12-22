@@ -1,0 +1,16 @@
+services:
+  tapecut:
+    image: ghcr.io/ba-pt0u/tapecut:latest
+    ports:
+      - "127.0.0.1:8000:8000"   # keep it local, or put a TLS reverse proxy in front
+    environment:
+      TAPECUT_PASSWORD: ${TAPECUT_PASSWORD:?set a password}
+      PUID: 1000
+      PGID: 1000
+    volumes:
+      - ./data:/data
+      - ./videos:/videos:ro     # sources are only ever read
+      - ./output:/output
+    # devices:                  # Intel / AMD hardware encoding
+    #   - /dev/dri:/dev/dri
+    restart: unless-stopped

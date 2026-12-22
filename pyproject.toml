@@ -11,13 +11,26 @@ license = "GPL-3.0-or-later"
 readme = "README.md"
 
 [project.optional-dependencies]
-ocr = ["rapidocr-onnxruntime; python_version < '3.13'", "opencv-python-headless", "numpy"]
+ocr = ["rapidocr-onnxruntime==1.4.4; python_version < '3.13'", "rapidocr; python_version >= '3.13'",
+       "onnxruntime", "opencv-python-headless", "numpy"]
+
+desktop = ["pywebview; sys_platform != 'linux'"]
 
 [project.scripts]
 tapecut = "tapecut.cli:main"
 
+[tool.ruff]
+line-length = 140
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B"]
+ignore = ["B905"]
+
 [tool.setuptools]
 packages = ["tapecut"]
+
+[tool.setuptools.package-data]
+tapecut = ["web/*"]
 
 [tool.setuptools.dynamic]
 version = { attr = "tapecut.__version__" }

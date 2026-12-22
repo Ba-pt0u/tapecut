@@ -24,6 +24,13 @@ class Naming(unittest.TestCase):
             naming.parse_date("1998-02-30")
 
 
+class Aspect(unittest.TestCase):
+    def test_non_square_pixels(self):
+        video = {"width": 720, "height": 576, "sample_aspect_ratio": "64:45"}
+        self.assertAlmostEqual(media._aspect(video), 16 / 9)
+        self.assertEqual(media._aspect({"width": 640, "height": 480, "sample_aspect_ratio": "0:1"}), 4 / 3)
+
+
 class Evaluate(unittest.TestCase):
     def test_perfect(self):
         s = [{"start": 0, "end": 60, "date": "a"}, {"start": 60, "end": 90, "date": "b"}]
