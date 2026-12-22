@@ -5,6 +5,7 @@ frames without a label have no date. Only aggregate figures are printed.
 """
 
 import datetime as dt
+import importlib
 import json
 import os
 import random
@@ -14,12 +15,12 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from rapidocr_onnxruntime import RapidOCR
 
 # x0, y0, x1, y1 on a 720x576 frame
 BOX = tuple(int(v) for v in os.environ.get("BOX", "330,455,710,520").split(","))
 DATE = re.compile(r"(?<![\d:])(\d{1,2})[\s./\-]+(\d{1,2})[\s./\-]+((?:19|20)\d\d)(?![\d:])")
-ocr = RapidOCR()
+# OCR=rapidocr benchmarks the successor package
+ocr = importlib.import_module(os.environ.get("OCR", "rapidocr_onnxruntime")).RapidOCR()
 
 
 def parse(text):
@@ -33,7 +34,11 @@ def parse(text):
 
 def read(image):
     """Join the boxes of each text line, left to right, and return the first date."""
-    result, _ = ocr(cv2.cvtColor(image, cv2.COLOR_GRAY2BGR), use_cls=False)
+    found = ocr(cv2.cvtColor(image, cv2.COLOR_GRAY2BGR), use_cls=False)
+    if isinstance(found, tuple):  # rapidocr_onnxruntime
+        result = found[0]
+    else:
+        result = None if found.boxes is None else list(zip(found.boxes, found.txts, found.scores))
     boxes = sorted((float(np.mean([p[1] for p in b])), min(p[0] for p in b), t) for b, t, _ in result or [])
     lines = []
     for y, x, text in boxes:

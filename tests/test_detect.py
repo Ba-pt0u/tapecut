@@ -1,12 +1,13 @@
 import importlib.util
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from tapecut import detect, evaluate, media, profiles, segment, stamp
+from tapecut import detect, evaluate, frames, media, profiles, segment, stamp
 
 HAS_OCR = all(importlib.util.find_spec(m) for m in ("cv2", "numpy")) and bool(
     importlib.util.find_spec("rapidocr_onnxruntime") or importlib.util.find_spec("rapidocr"))
@@ -48,6 +49,20 @@ class Segments(unittest.TestCase):
         got = segment.build(reads((90, None), (100, "2000-01-01")), 190)
         self.assertEqual([s["flags"] for s in got], [["undated"], ["unset-clock"]])
 
+    def test_unstamped_stretches_are_not_dated(self):
+        tape = reads((100, "1998-07-14"), (300, None), (100, "1998-07-14"), (300, None))
+        got = segment.build(tape, 800)
+        self.assertEqual([s["date"] for s in got], ["1998-07-14", "", "1998-07-14", ""])
+
+    def test_two_misread_dates_in_a_row_are_absorbed(self):
+        tape = reads((100, "1998-07-14"), (15, "1998-07-04"), (15, "1998-01-14"), (100, "1998-07-14"))
+        self.assertEqual(len(segment.build(tape, 230)), 1)
+
+    def test_a_cut_does_not_erase_a_short_date(self):
+        tape = reads((100, "1998-07-14"), (11, "1998-07-18"), (300, None))
+        got = segment.build(tape, 411, lambda a, b: [112.0])
+        self.assertEqual([s["date"] for s in got], ["1998-07-14", "1998-07-18", ""])
+
     def test_nothing_read(self):
         self.assertEqual(segment.build([], 12)[0]["end"], 12)
 
@@ -76,6 +91,14 @@ class Sampling(unittest.TestCase):
 
 @unittest.skipUnless(HAS_OCR, "OCR extra not installed")
 class Pipeline(unittest.TestCase):
+    def test_analysis_frames_have_one_size(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tape = Path(tmp) / "hd.avi"
+            subprocess.run([media.tool("ffmpeg"), "-v", "error", "-f", "lavfi", "-i",
+                            "testsrc=size=1920x1080:rate=5:duration=3", str(tape)], check=True)
+            _, frame = next(frames.medians(tape, media.probe(tape)))
+        self.assertEqual(frame.shape, (576, 720))
+
     def test_calibrate_then_segment(self):
         sys.path.insert(0, str(Path(__file__).parent.parent / "tools"))
         import make_synthetic

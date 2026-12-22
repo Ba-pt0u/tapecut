@@ -42,24 +42,38 @@ Open: automatic box proposal (full-frame OCR is weak; try upscaled corners and b
 many frames and keep the position that repeatedly parses as a date), and whether
 recognition-only can work on a tighter box.
 
-`rapidocr-onnxruntime` does not support Python 3.13+. Evaluate its successor package
-`rapidocr` before freezing the desktop builds.
+`rapidocr-onnxruntime` does not support Python 3.13+; see "OCR package" below.
 
 ## Implementation status
-The pipeline applies the rules below. Its thresholds were only checked on synthetic
-tapes: presence gate at 30 % of the calibration frame's score (`profiles.py`), OCR every 10 s with
+The pipeline applies the rules below. Its thresholds were checked on synthetic tapes and on
+five real ones: presence gate at 30 % of the calibration frame's score (`profiles.py`), OCR every 10 s with
 bisection where two reads disagree (`EVERY` in `detect.py`), constants in `segment.py`.
 
-The successor package `rapidocr` passes the synthetic pipeline test on Python 3.13 and
-ships its models in the wheel. It has not been compared on real footage.
+## OCR package
+Desktop builds and Docker (Python 3.12) use `rapidocr-onnxruntime` 1.4.4. Its successor
+`rapidocr` 3.10.1 (PP-OCRv6 small) is only the fallback for Python 3.13+.
+
+| | `rapidocr-onnxruntime` | `rapidocr` |
+|---|---|---|
+| 40 stamped frames, best boxed reader | 39, 0 wrong | 40, 0 wrong |
+| 40 stamped frames, full frame | 11 | 38 |
+| Tape D, 46 instants, box x1: right / wrong | 37 / 0 | 34 / 5 |
+| Tape D end to end: time correct / false boundaries | 99.4 % / 1 | 88.4 % / 6 |
+| Tapes A, B, C, E end to end: time correct | 99.7 to 99.9 % | 99.7 to 99.97 % |
+
+`rapidocr` is better on most frames, and reads stamps without a known box, but on one camcorder
+font it drops or changes digits (25 read as 05). A wrong date is worse than a missed one.
+Compare again with `OCR=rapidocr python tools/bench_readers.py` when its models change.
 
 ## What the earlier prototype taught
 - Median of 5 fps over 2 s, sliding by 1 s: the moving picture blurs out, the stamp stays.
 - Presence gate: horizontal Sobel on the box, count pixels with |gradient| > 200.
 - A read counts only when identical reads repeat (gap <= 3 s); years with very few reads
   compared with the dominant one are misreads.
-- Aggregate in 10 s buckets; drop runs seen fewer than 3 times; absorb a short (<= 150 s)
-  run surrounded by the same date on both sides.
+- Aggregate in 10 s buckets; drop runs seen fewer than 3 times; runs of one date no more than
+  150 s apart are joined, absorbing whatever short runs lie between.
+- No date read for more than 180 s: the stretch is left undated, mid-tape or at the tail
+  (a shorter unstamped tail keeps the previous date).
 - Boundaries: midpoint between two date runs, snapped to a scene cut within 15 s
   (ffmpeg `select='gt(scene,0.3)'` at 160x120).
 - Tapes can start without a stamp: keep that head as its own segment (threshold 60 s).
@@ -73,6 +87,33 @@ ships its models in the wheel. It has not been compared on real footage.
 |---|---|---|
 | 576p, 64 min | 2118 s | 530 s |
 | 576p, 98 min | not measured | 467 s |
-| 1080p, 64 min | not measured | 1354 s |
+| 1080p, 64 min | not measured | 1354 s (474 s once scaled to 720x576) |
 
 Segments on the first video are identical before and after.
+
+## Analysis frame size
+On a 1080p transfer of a standard-definition tape, 9 to 11 of 56 stamped frames were read at
+native resolution and 11 at 960x576; all 56 were read once the frame was scaled to 720x576.
+Every video is therefore analysed at 720x576 (`SIZE` in `frames.py`).
+
+## Evaluation on real footage
+Three tapes (two 576p, one 1080p) with truth read by eye to about 2 s; they include unstamped
+stretches of up to 50 minutes. `boundary` is the share found within 15 s.
+
+| | Tape A | Tape B | Tape C (1080p) |
+|---|---|---|---|
+| M2: time correct / boundaries / false | 50 % / 50 % / 0 | 69 % / 71 % / 1 | 54 % / 33 % / 6 |
+| Now: time correct / boundaries / false | 99.9 % / 100 % / 0 | 99.8 % / 100 % / 0 | 99.7 % / 100 % / 0 |
+| Now: analysis time (7 cores, 2012 CPU) | 526 s / 64 min | 466 s / 98 min | 474 s / 64 min |
+
+The rules above were tuned on these three tapes. Two more tapes, evaluated afterwards with no
+change to the code:
+
+| | Tape D (132 min) | Tape E (69 min, other camcorder) |
+|---|---|---|
+| time correct / boundaries / false | 99.4 % / 92 % / 1 | 99.7 % / 100 % / 0 |
+| analysis time | 1357 s | 300 s |
+
+Known limit: where the stamp blinks, the 2 s median can erase it. On tape D this placed one
+boundary 41 s late. Build the truth from medians or full-rate frames: isolated frames miss a
+blinking stamp.

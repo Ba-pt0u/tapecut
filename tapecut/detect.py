@@ -6,9 +6,9 @@ EVERY = 10             # samples (seconds) between two OCR calls while the date 
 CHECKPOINT = 60.0      # seconds of tape between two saves of the reads
 
 
-def pixels(info, box):
-    """The box in pixels, rounded like stamp.crop."""
-    width, height = frames.frame_size(info)
+def pixels(box):
+    """The box in pixels of an analysis frame, rounded like stamp.crop."""
+    width, height = frames.SIZE
     x, y, w, h = box
     left, top = round(x * width), round(y * height)
     return (left, top, min(width, round((x + w) * width)) - left,
@@ -43,7 +43,7 @@ def scan(source, info, profile, reads=None, checkpoint=None, progress=None, canc
     start = reads[-1][0] if reads else 0.0
     area, box, saved = None, profile["box"], start
     if not stamp.READERS[profile["reader"]]["full"]:
-        area, box = pixels(info, box), [0.0, 0.0, 1.0, 1.0]
+        area, box = pixels(box), [0.0, 0.0, 1.0, 1.0]
 
     def read(region):
         if region is None:  # the gate saw no text

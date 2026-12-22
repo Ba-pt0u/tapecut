@@ -9,16 +9,16 @@ from .media import popen as media_popen, run as media_run, tool
 FPS, WINDOW, STEP = 5, 10, 5  # median over 2 s, sliding by 1 s
 
 
-def frame_size(info: dict):
-    return info["width"], info["height"]
+# every video is analysed at this size: the OCR misses most stamps at 1080p
+SIZE = 720, 576
 
 
 def medians(source, info, start: float = 0.0, duration: float | None = None, area=None):
     """Yield (time of the window centre, median frame): motion blurs out, the stamp stays."""
     import numpy as np
 
-    width, height = frame_size(info)
-    filters = f"fps={FPS},format=gray"
+    width, height = SIZE
+    filters = f"fps={FPS},format=gray,scale={width}:{height}"
     if area:  # (x, y, width, height) in pixels, cut before the costly median
         x, y, width, height = area
         filters += f",crop={width}:{height}:{x}:{y}"
