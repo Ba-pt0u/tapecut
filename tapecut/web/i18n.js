@@ -1,0 +1,52 @@
+const TEXT = {
+  en: {
+    files: "Tapes", settings: "Settings", scan: "Scan source folders", noFiles: "No video found. Choose source folders in the settings.",
+    name: "Name", duration: "Duration", segments: "Segments", exported: "Exported", analysed: "analysed", open: "Open",
+    calibrate: "Calibrate camcorder", calibrateHelp: "Pause where the date is visible, draw a box around it (leave some margin), then type the date it shows.",
+    dateShown: "Date shown", profileName: "Camcorder name", validate: "Validate", cancel: "Cancel", calibrated: "Calibrated: read on {0} of {1} frames.",
+    reading: "Reading…", camcorder: "Camcorder", noProfile: "not calibrated", forget: "Forget", detect: "Detect dates",
+    cut: "Cut here", merge: "Merge with previous", export: "Export", retag: "Apply edits to exports", overwrite: "Detection replaces the segments, including titles and places. Continue?", retagged: "{0} clip(s) updated.",
+    start: "Start", end: "End", date: "Date", title: "Title", place: "Place", skip: "Skip", search: "Search",
+    undated: "no date", "unset-clock": "clock probably unset", save: "Save", saved: "Saved.",
+    converted: "Converted on the fly", makeProxy: "Make a lighter proxy", useProxy: "Playing the proxy",
+    sources: "Source folders", output: "Output folder", choose: "Choose…", add: "Add folder…", remove: "Remove",
+    nameTemplate: "File name template", dateFormat: "Date format", profile: "Compression", compatible: "Compatible (H.264)",
+    compact: "Compact (HEVC)", maximum: "Smallest (AV1)", hardware: "Hardware encoding", auto: "Automatic", none: "Off",
+    deinterlace: "Deinterlace", always: "Always", never: "Never", proxyHeight: "Playback height (converted or proxy)",
+    geocoding: "Look places up online (sends the typed text to OpenStreetMap)", language: "Language", here: "Use this folder", up: "Up",
+    detect_job: "Detection", export_job: "Export", proxy_job: "Proxy", queued: "queued", running: "running", done: "done",
+    failed: "failed", cancelled: "cancelled", noOcr: "Date detection is unavailable: the OCR extra is not installed.",
+    working: "A job is running on this tape: editing is paused.",
+  },
+  fr: {
+    files: "Cassettes", settings: "Réglages", scan: "Analyser les dossiers source", noFiles: "Aucune vidéo. Choisissez les dossiers source dans les réglages.",
+    name: "Nom", duration: "Durée", segments: "Segments", exported: "Exportés", analysed: "analysée", open: "Ouvrir",
+    calibrate: "Calibrer le caméscope", calibrateHelp: "Mettez en pause sur une date visible, encadrez-la (avec un peu de marge), puis tapez la date affichée.",
+    dateShown: "Date affichée", profileName: "Nom du caméscope", validate: "Valider", cancel: "Annuler", calibrated: "Calibré : lu sur {0} images sur {1}.",
+    reading: "Lecture…", camcorder: "Caméscope", noProfile: "non calibré", forget: "Oublier", detect: "Détecter les dates",
+    cut: "Couper ici", merge: "Fusionner avec le précédent", export: "Exporter", retag: "Répercuter sur les exports", overwrite: "La détection remplace les segments, titres et lieux compris. Continuer ?", retagged: "{0} clip(s) mis à jour.",
+    start: "Début", end: "Fin", date: "Date", title: "Titre", place: "Lieu", skip: "Ignorer", search: "Chercher",
+    undated: "sans date", "unset-clock": "horloge sans doute non réglée", save: "Enregistrer", saved: "Enregistré.",
+    converted: "Conversion à la volée", makeProxy: "Créer un proxy allégé", useProxy: "Lecture du proxy",
+    sources: "Dossiers source", output: "Dossier de destination", choose: "Choisir…", add: "Ajouter un dossier…", remove: "Retirer",
+    nameTemplate: "Modèle de nom de fichier", dateFormat: "Format de date", profile: "Compression", compatible: "Compatible (H.264)",
+    compact: "Compact (HEVC)", maximum: "Le plus petit (AV1)", hardware: "Encodage matériel", auto: "Automatique", none: "Désactivé",
+    deinterlace: "Désentrelacement", always: "Toujours", never: "Jamais", proxyHeight: "Hauteur de lecture (conversion ou proxy)",
+    geocoding: "Chercher les lieux en ligne (envoie le texte saisi à OpenStreetMap)", language: "Langue", here: "Utiliser ce dossier", up: "Remonter",
+    detect_job: "Détection", export_job: "Export", proxy_job: "Proxy", queued: "en attente", running: "en cours", done: "terminé",
+    failed: "échec", cancelled: "annulé", noOcr: "Détection des dates indisponible : l'extra OCR n'est pas installé.",
+    working: "Une tâche tourne sur cette cassette : l'édition est suspendue.",
+  },
+};
+
+let lang = "en";
+
+export function setLanguage(wanted) {
+  lang = TEXT[wanted] ? wanted : navigator.language.startsWith("fr") ? "fr" : "en";
+  document.documentElement.lang = lang;
+  for (const node of document.querySelectorAll("[data-t]")) node.textContent = t(node.dataset.t);
+}
+
+export function t(key, ...values) {
+  return values.reduce((text, value, i) => text.replace(`{${i}}`, value), TEXT[lang][key] ?? key);
+}
