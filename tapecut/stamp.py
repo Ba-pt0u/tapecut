@@ -6,6 +6,7 @@ lazily: the rest of the application runs without them.
 """
 
 import datetime as dt
+import logging
 import re
 from functools import lru_cache
 
@@ -48,7 +49,9 @@ def _engine():
             from rapidocr import RapidOCR
     except ImportError as error:
         raise RuntimeError("date detection needs the OCR extra: pip install 'tapecut[ocr]'") from error
-    return RapidOCR()
+    engine = RapidOCR()
+    logging.getLogger("RapidOCR").setLevel(logging.ERROR)  # it warns on every frame without text
+    return engine
 
 
 def ocr(gray):
