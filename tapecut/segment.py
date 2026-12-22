@@ -6,7 +6,8 @@ REPEAT_GAP = 3.0       # a read counts only when an identical one is this close
 RARE_YEAR = 0.02       # years below this share of the dominant one are misreads
 BUCKET = 10.0
 MIN_RUN_READS = 3
-ABSORB = 150.0         # short run surrounded by the same date on both sides
+ABSORB = 150.0         # short runs surrounded by the same date on both sides
+UNDATED_GAP = 180.0    # no date read for this long: the stamp was off
 UNDATED_HEAD = 60.0    # longer than this, the unstamped head is its own segment
 SNAP = 15.0            # distance to a scene cut
 
@@ -42,14 +43,25 @@ def runs(reads):
         if run["count"] >= MIN_RUN_READS:
             _extend(merged, run)
     while True:
-        for i in range(1, len(merged) - 1):
-            before, run, after = merged[i - 1:i + 2]
-            if before["date"] == after["date"] and run["last"] - run["first"] <= ABSORB:
-                before["last"], before["count"] = after["last"], before["count"] + after["count"]
-                del merged[i:i + 2]
+        for i, j in ((i, j) for i in range(len(merged)) for j in range(len(merged) - 1, i + 1, -1)):
+            before, after = merged[i], merged[j]
+            if before["date"] == after["date"] and after["first"] - before["last"] <= ABSORB:
+                before["last"] = after["last"]
+                before["count"] += after["count"]
+                del merged[i + 1:j + 1]
                 break
         else:
             return merged
+
+
+def chunks(reads):
+    """Dated reads split wherever nothing was read for UNDATED_GAP."""
+    out = []
+    for t, date in reads:
+        if not out or t - out[-1][-1][0] > UNDATED_GAP:
+            out.append([])
+        out[-1].append((t, date))
+    return out
 
 
 def _extend(out, run):
@@ -68,18 +80,27 @@ def flags(date: str):
 
 def build(reads, duration: float, cuts=None):
     """Segments covering the whole tape. `cuts(start, length)` returns scene-cut times."""
-    found = runs(confirmed(reads))
-    if not found:
+    groups = [g for chunk in chunks(confirmed(reads)) if (g := runs(chunk))]
+    if not groups:
         return [_segment(0.0, duration, "")]
-    bounds = [0.0]
-    dates = []
-    if found[0]["first"] > UNDATED_HEAD:
+    bounds, dates = [0.0], []
+    if groups[0][0]["first"] > UNDATED_HEAD:
         dates.append("")
-        bounds.append(_snap(found[0]["first"], cuts))
-    dates.append(found[0]["date"])
-    for before, after in zip(found, found[1:]):
-        bounds.append(_snap((before["last"] + after["first"]) / 2, cuts))
-        dates.append(after["date"])
+        bounds.append(_snap(groups[0][0]["first"], cuts))
+    previous = None
+    for found in groups:
+        if previous:  # an unstamped stretch separates the two groups
+            bounds.append(_snap(previous["last"], cuts))
+            dates.append("")
+            bounds.append(_snap(found[0]["first"], cuts))
+        dates.append(found[0]["date"])
+        for before, after in zip(found, found[1:]):
+            bounds.append(_snap((before["last"] + after["first"]) / 2, cuts))
+            dates.append(after["date"])
+        previous = found[-1]
+    if duration - previous["last"] > UNDATED_GAP:
+        bounds.append(_snap(previous["last"], cuts))
+        dates.append("")
     bounds.append(duration)
     return [_segment(a, b, d) for a, b, d in zip(bounds, bounds[1:], dates) if b > a]
 

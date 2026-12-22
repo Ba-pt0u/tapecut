@@ -48,6 +48,15 @@ class Segments(unittest.TestCase):
         got = segment.build(reads((90, None), (100, "2000-01-01")), 190)
         self.assertEqual([s["flags"] for s in got], [["undated"], ["unset-clock"]])
 
+    def test_unstamped_stretches_are_not_dated(self):
+        tape = reads((100, "1998-07-14"), (300, None), (100, "1998-07-14"), (300, None))
+        got = segment.build(tape, 800)
+        self.assertEqual([s["date"] for s in got], ["1998-07-14", "", "1998-07-14", ""])
+
+    def test_two_misread_dates_in_a_row_are_absorbed(self):
+        tape = reads((100, "1998-07-14"), (15, "1998-07-04"), (15, "1998-01-14"), (100, "1998-07-14"))
+        self.assertEqual(len(segment.build(tape, 230)), 1)
+
     def test_nothing_read(self):
         self.assertEqual(segment.build([], 12)[0]["end"], 12)
 
