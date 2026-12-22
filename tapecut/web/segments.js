@@ -15,10 +15,13 @@ export function segmentCards(tape, { locked, geocoding, seek, change, merge }) {
       h("img", { src: `/api/files/${tape.id}/thumb?t=${at.toFixed(1)}`, alt: "", loading: "lazy" }),
       h("span", {}, `${clock(segment.start)} – ${clock(segment.end)}`));
 
-    const place = field("place");
     const found = h("div", { className: "places" });
+    // suggestions belong to the text that was searched
+    const place = field("place", { oninput: () => found.replaceChildren() });
     const search = geocoding && h("button", { disabled: locked, onclick: async () => {
-      const { places } = await api("GET", `geocode?q=${encodeURIComponent(place.value)}`);
+      const query = place.value;
+      const { places } = await api("GET", `geocode?q=${encodeURIComponent(query)}`);
+      if (place.value !== query) return;
       found.replaceChildren(...places.map((p) => h("button", {
         onclick: () => change(i, { place: p.name, lat: p.lat, lon: p.lon }) }, p.name)));
     } }, t("search"));

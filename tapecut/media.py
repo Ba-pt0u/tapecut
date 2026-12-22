@@ -84,7 +84,8 @@ def _aspect(video: dict) -> float:
     """Shape of the displayed picture: camcorder pixels are not square."""
     num, _, den = video.get("sample_aspect_ratio", "").partition(":")
     pixel = int(num) / int(den) if num.isdigit() and den.isdigit() and int(num) and int(den) else 1.0
-    return video["width"] * pixel / video["height"]
+    # bounded: a crafted file must not make us scale pictures to enormous sizes
+    return min(4.0, max(0.25, video["width"] * pixel / video["height"]))
 
 
 def plays_in_browser(info: dict) -> bool:

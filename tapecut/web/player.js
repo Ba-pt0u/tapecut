@@ -50,11 +50,16 @@ export function createPlayer(tape, onTime) {
       video.muted = !video.muted;
       e.target.textContent = video.muted ? "🔇" : "🔊";
     }),
-    button("fullscreen", "⛶", () => video.requestFullscreen?.()));
+    button("fullscreen", "⛶", () => {
+      // the container, so that the controls stay reachable
+      if (document.fullscreenElement) document.exitFullscreen();
+      else node.requestFullscreen?.();
+    }));
+  const node = h("div", { className: "player" }, h("div", { className: "stage" }, video), controls);
   report(0);
 
   return {
-    video, controls, live, time, seek,
+    node, video, live, time, seek,
     close() {
       video.pause();
       video.removeAttribute("src");

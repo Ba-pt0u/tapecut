@@ -33,6 +33,9 @@ h2 { font-size: 1.15rem; margin: 0 0 .6rem; }
 .viewer .stage video { max-height: 55vh; object-fit: contain; }
 .controls { display: flex; gap: .4rem; align-items: center; margin-top: .4rem; }
 .controls button { white-space: nowrap; }
+.player:fullscreen { display: flex; flex-direction: column; background: Canvas; padding: .5rem; }
+.player:fullscreen .stage { flex: 1; min-height: 0; }
+.viewer .player:fullscreen .stage video { height: 100%; max-height: none; }
 .controls .clock { margin-right: auto; font-variant-numeric: tabular-nums; }
 .timeline { position: relative; height: 2.4rem; margin: .5rem 0; background: var(--soft); border-radius: 4px; cursor: pointer; }
 .timeline .block { position: absolute; top: 0; bottom: 0; overflow: hidden; border-right: 1px solid #fff; color: #fff; font-size: .8rem; line-height: 2.4rem; white-space: nowrap; text-align: center; }

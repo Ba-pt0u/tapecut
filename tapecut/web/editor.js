@@ -14,6 +14,7 @@ export async function editorView(view, state, id) {
   let jobs = state.jobs.filter((j) => j.tape === id);
   let player;
   let saving = Promise.resolve();
+  let edits = 0;
   let closed = false;
   let timer;
   let chosen = tape.profile;
@@ -45,13 +46,20 @@ export async function editorView(view, state, id) {
   function showPlayer(at = 0) {
     player?.close();
     player = createPlayer(tape, onTime);
-    if (player.live) {
-      player.video.addEventListener("error", () => notify(t("playbackFailed")));
-    }
+    player.video.addEventListener("error", () => {
+      if (!player.video.getAttribute("src")) return;
+      if (tape.direct) { // fall back to the proxy or a live conversion
+        const where = player.time();
+        tape.direct = false;
+        showPlayer(where);
+      } else {
+        notify(t("playbackFailed"));
+      }
+    });
     const note = tape.direct ? null : h("div", { className: "row muted" },
       t(tape.proxy ? "useProxy" : "converted"),
       !tape.proxy && h("button", { onclick: () => start("proxy") }, t("makeProxy")));
-    stage.replaceChildren(h("div", { className: "stage" }, player.video), player.controls, note ?? "");
+    stage.replaceChildren(player.node, note ?? "");
     if (at) player.seek(at);
   }
 
@@ -59,8 +67,11 @@ export async function editorView(view, state, id) {
   async function save(segments, keepCards = false) {
     tape.segments = segments;
     draw(keepCards);
+    const edit = ++edits;
     saving = saving.then(async () => {
-      tape = await api("PUT", `files/${id}/segments`, { segments: tape.segments });
+      const saved = await api("PUT", `files/${id}/segments`, { segments });
+      if (edit !== edits) return; // a newer edit is queued: its answer will be shown
+      tape = saved;
       draw(keepCards);
     }).catch((error) => notify(error.message));
     await saving;
@@ -103,8 +114,9 @@ export async function editorView(view, state, id) {
         h("button", { className: main(1), onclick: showCalibrator },
           t(profiles.length ? "newCamcorder" : "calibrate")),
         profiles.length ? h("button", { onclick: async () => {
-          await api("DELETE", `profiles/${select.value}`);
-          profiles = profiles.filter((p) => p.id !== select.value);
+          const gone = select.value;
+          await api("DELETE", `profiles/${gone}`);
+          profiles = profiles.filter((p) => p.id !== gone);
           draw();
         } }, t("forget")) : ""),
       step(2, tape.analysed,
