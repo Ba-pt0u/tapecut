@@ -59,7 +59,8 @@ def fingerprint(path: Path, chunk: int = 1 << 20) -> str:
 
 def probe(path: Path) -> dict:
     out = run(
-        [tool("ffprobe"), "-v", "error", "-of", "json", "-show_format", "-show_streams", str(path)],
+        # a playlist disguised as a video must not make ffmpeg open other locations
+        [tool("ffprobe"), "-v", "error", "-protocol_whitelist", "file", "-of", "json", "-show_format", "-show_streams", str(path)],
         capture_output=True, text=True, check=True,
     ).stdout
     raw = json.loads(out)

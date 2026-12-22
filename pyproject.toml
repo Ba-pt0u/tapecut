@@ -19,6 +19,13 @@ desktop = ["pywebview; sys_platform != 'linux'"]
 [project.scripts]
 tapecut = "tapecut.cli:main"
 
+[tool.ruff]
+line-length = 140
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B"]
+ignore = ["B905"]
+
 [tool.setuptools]
 packages = ["tapecut"]
 

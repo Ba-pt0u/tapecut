@@ -23,6 +23,6 @@ Terminal=false
 DESKTOP
 cp packaging/tapecut.svg "$app/tapecut.svg"
 tool=build/appimagetool
-curl -fsSL -o "$tool" https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+curl -fsSL -o "$tool" https://github.com/AppImage/appimagetool/releases/download/1.9.0/appimagetool-x86_64.AppImage
 chmod +x "$tool"
 ARCH=x86_64 "$tool" --appimage-extract-and-run "$app" "$out"

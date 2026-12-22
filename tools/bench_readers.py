@@ -41,7 +41,7 @@ def read(image):
             lines[-1][1].append((x, text))
         else:
             lines.append((y, [(x, text)]))
-    return next((d for _, l in lines if (d := parse(" ".join(t for _, t in sorted(l))))), None)
+    return next((d for _, row in lines if (d := parse(" ".join(t for _, t in sorted(row))))), None)
 
 
 def full_frame(frame):

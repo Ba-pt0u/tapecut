@@ -34,6 +34,8 @@ def medians(source, info, start: float = 0.0, duration: float | None = None):
                     yield start + (index - WINDOW / 2) / FPS, np.median(window, axis=0).astype(np.uint8)
             if not emitted and window:  # shorter than one window
                 yield start + index / FPS / 2, np.median(window, axis=0).astype(np.uint8)
+            if not index and not start:
+                raise RuntimeError("ffmpeg could not decode this video")
         finally:
             process.kill()
 
