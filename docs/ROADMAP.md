@@ -31,7 +31,7 @@ self-hosting.
 |---|---|---|
 | M0 | Engine, CLI, evaluation metrics, tests, CI | done |
 | M1 | Choose how to read the stamp | done, see DATE-DETECTION.md |
-| M2 | Detection pipeline, calibration, HTTP API, UI, job queue, state | done; real-footage figures in progress (DATA-TASKS.md) |
+| M2 | Detection pipeline, calibration, HTTP API, UI, job queue, state | done; figures on real footage in DATE-DETECTION.md |
 | M3 | Docker image on GHCR | built in CI, published by a `v*` tag |
 | M4 | Desktop apps from a CI matrix (Windows, macOS arm64 + x86_64, Linux) | done, unsigned |
 | M5 | Docs, synthetic fixtures, first release | docs done; release pending |
@@ -53,7 +53,8 @@ Guiding rule: stay a small tool that does one thing. Ideas are ordered by value 
 | Priority | Improvement | Why |
 |---|---|---|
 | 1 | Automatic box proposal (prototype exists on `data/detection-prototype`) | calibration without drawing |
-| 1 | Faster analysis: sparser sampling, hardware decoding | hours of tape |
+| 1 | Faster analysis: hardware decoding, recognition-only on a tight box | still 5 to 20 min per tape on an old CPU |
+| 2 | Handle blinking stamps (the 2 s median can erase them) | one late boundary seen on real footage |
 | 1 | Detect and export several tapes in one click | the usual workflow |
 | 2 | Pin build inputs with checksums | reproducible, safer releases |
 | 2 | Run the UI flow in CI with a browser | catch interface regressions |
@@ -68,5 +69,6 @@ Out of scope: video restoration, a media library, cloud sync, user accounts.
   AV1 fall back to the CPU there.
 - Hardware encode backends other than VAAPI H.264 have not been tested on real devices.
 - Hardware decoding is not implemented.
+- A blinking stamp can be erased by the 2 s median.
 - A live-converted stream cannot be sought with the video element's own bar: use the timeline.
 - Calibration is manual; there is no automatic box proposal.

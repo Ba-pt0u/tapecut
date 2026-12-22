@@ -28,7 +28,7 @@ detection rules are judged by their figures, see DATE-DETECTION.md.
 ## Accepted or open
 | Severity | Finding |
 |---|---|
-| Medium | Build inputs are not pinned: Python packages, FFmpeg "latest" builds, actions by tag, appimagetool without checksum. |
+| Medium | Build inputs are not pinned (except the OCR package): Python packages, FFmpeg "latest" builds, actions by tag, appimagetool without checksum. |
 | Medium | No TLS; the Docker server needs a reverse proxy when exposed. |
 | Low | Any authenticated user can change folders within the allowed roots; there is a single role. |
 | Low | No global limit on request threads or frame extractions. |

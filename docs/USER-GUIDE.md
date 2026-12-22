@@ -41,7 +41,7 @@ tapecut itself does not encrypt traffic.
 3. Type the date shown and **Validate**.
 
 The profile is reused for every tape recorded with the same camcorder and stamp position.
-If calibration fails, pick a moment with a calmer background or enlarge the box.
+A blinking stamp can be missed. If calibration fails, pick a moment with a calmer background or enlarge the box.
 
 ## 3. Detect and check
 **Detect dates** reads the whole tape; this takes a while, and resumes if you close tapecut.

@@ -13,8 +13,10 @@ stamp burned into the picture. Everything runs on your machine.
 - Source videos are never modified.
 - Desktop app (Windows, macOS, Linux) and Docker image. English and French interface.
 
-The screenshots show a generated test tape. Accuracy on real tapes depends on the
-camcorder and capture quality: always check the segments before deleting anything.
+On five real tapes from two camcorders, 99.4 to 99.9 % of the running time got the right
+date ([details](docs/DATE-DETECTION.md#evaluation-on-real-footage); three of them served to
+tune the rules). Other camcorders may do worse: check the segments before deleting
+anything. The screenshots show a generated test tape.
 
 ## Install
 | System | Get it |
