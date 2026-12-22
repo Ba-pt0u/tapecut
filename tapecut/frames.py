@@ -11,6 +11,7 @@ FPS, WINDOW, STEP = 5, 10, 5  # median over 2 s, sliding by 1 s
 
 # every video is analysed at this size: the OCR misses most stamps at 1080p
 SIZE = 720, 576
+STILL_TIMEOUT = 30  # seconds
 
 
 def medians(source, info, start: float = 0.0, duration: float | None = None, area=None):
@@ -55,6 +56,26 @@ def scene_cuts(source, start: float, duration: float):
     return [start + float(t) for t in re.findall(r"pts_time:\s*([\d.]+)", run.stderr)]
 
 
+def thumbnail(source, at: float, info: dict, width: int = 160) -> bytes:
+    """A small picture for the segment list, with the shape of the displayed picture."""
+    aspect = info.get("aspect") or info["width"] / info["height"]
+    height = round(width / min(4.0, max(0.25, aspect)) / 2) * 2
+    return _still(
+        [tool("ffmpeg"), "-v", "error", "-nostdin", "-ss", f"{max(0.0, at):.3f}", "-i", str(source),
+         "-frames:v", "1", "-vf", f"scale={width}:{height}", "-f", "image2", "-c:v", "mjpeg", "-q:v", "5", "-"], at)
+
+
+def _still(cmd, at: float) -> bytes:
+    """Output of an ffmpeg call producing one picture, which must not hang a request."""
+    try:
+        data = media_run(cmd, capture_output=True, timeout=STILL_TIMEOUT).stdout
+    except subprocess.TimeoutExpired as error:
+        raise ValueError(f"no frame at {at:.1f} s: decoding took too long") from error
+    if not data:
+        raise ValueError(f"no frame at {at:.1f} s")
+    return data
+
+
 def jpeg(source, at: float, median: bool = False, info: dict | None = None) -> bytes:
     """One frame as JPEG; with median, what the date reader sees (grayscale)."""
     at = max(0.0, at)
@@ -63,10 +84,5 @@ def jpeg(source, at: float, median: bool = False, info: dict | None = None) -> b
 
         for _, frame in medians(source, info, max(0.0, at - 1), 2):
             return cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 90])[1].tobytes()
-    data = media_run(
-        [tool("ffmpeg"), "-v", "error", "-nostdin", "-ss", f"{at:.3f}", "-i", str(source),
-         "-frames:v", "1", "-f", "image2", "-c:v", "mjpeg", "-q:v", "3", "-"],
-        capture_output=True).stdout
-    if not data:
-        raise ValueError(f"no frame at {at:.1f} s")
-    return data
+    return _still([tool("ffmpeg"), "-v", "error", "-nostdin", "-ss", f"{at:.3f}", "-i", str(source),
+                   "-frames:v", "1", "-f", "image2", "-c:v", "mjpeg", "-q:v", "3", "-"], at)

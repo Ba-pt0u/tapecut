@@ -29,6 +29,7 @@ class Aspect(unittest.TestCase):
         video = {"width": 720, "height": 576, "sample_aspect_ratio": "64:45"}
         self.assertAlmostEqual(media._aspect(video), 16 / 9)
         self.assertEqual(media._aspect({"width": 640, "height": 480, "sample_aspect_ratio": "0:1"}), 4 / 3)
+        self.assertEqual(media._aspect({**video, "sample_aspect_ratio": "1:100000"}), 0.25)
 
 
 class Evaluate(unittest.TestCase):

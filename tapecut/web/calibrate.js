@@ -6,7 +6,8 @@ import { t } from "./i18n.js";
 export function calibrator(tape, at, done) {
   const image = h("img", { src: `/api/files/${tape.id}/frame?median=1&t=${at.toFixed(2)}`, alt: "" });
   // the frame is analysed at a fixed size: give it back the shape of the picture
-  image.style.aspectRatio = tape.info.aspect || tape.info.width / tape.info.height;
+  const aspect = tape.info.aspect || tape.info.width / tape.info.height;
+  image.style.aspectRatio = aspect;
   const mark = h("div", { className: "selection", hidden: true });
   const date = h("input", { type: "date", required: true });
   const name = h("input", { type: "text", placeholder: t("profileName") });
@@ -50,9 +51,13 @@ export function calibrator(tape, at, done) {
     }
   }
 
+  // as large as fits the column and the window, without distorting the picture
+  const frame = h("div", { className: "stage" }, image, mark);
+  frame.style.maxWidth = `${48 * aspect}vh`;
+
   return h("div", {},
     h("p", {}, t("calibrateHelp")),
-    h("div", { className: "stage" }, image, mark),
+    frame,
     h("form", { className: "row", onsubmit: submit },
       h("label", {}, `${t("dateShown")} `, date), name,
       h("button", { className: "primary" }, t("validate")),

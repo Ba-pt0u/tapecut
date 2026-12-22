@@ -7,8 +7,10 @@ import { settingsView } from "./settings.js";
 
 const view = document.getElementById("view");
 let leave = null;
+let latest = 0;
 
 async function route() {
+  const mine = ++latest;
   leave?.();
   leave = null;
   notify("");
@@ -23,10 +25,17 @@ async function route() {
     };
     if (!state.ocr) notify(t("noOcr"));
     const [page, id] = location.hash.slice(1).split("/");
-    view.replaceChildren();
-    if (page === "settings") await settingsView(view, state);
-    else if (page === "tape") leave = await editorView(view, state, id);
-    else await filesView(view, state);
+    if (mine !== latest) return;
+    // each page draws into its own box: a slow, outdated one stays detached
+    const box = document.createElement("div");
+    view.replaceChildren(box);
+    view.classList.toggle("wide", page === "tape");
+    if (page === "settings") await settingsView(box, state);
+    else if (page === "tape") {
+      const close = await editorView(box, state, id);
+      if (mine === latest) leave = close;
+      else close();
+    } else await filesView(box, state);
   } catch (error) {
     notify(error.message);
   }
