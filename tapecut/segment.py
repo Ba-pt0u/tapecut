@@ -10,6 +10,7 @@ ABSORB = 150.0         # short runs surrounded by the same date on both sides
 UNDATED_GAP = 180.0    # no date read for this long: the stamp was off
 UNDATED_HEAD = 60.0    # longer than this, the unstamped head is its own segment
 SNAP = 15.0            # distance to a scene cut
+SLACK = 2.0            # a read is the centre of a 2 s window
 
 
 def confirmed(reads):
@@ -86,27 +87,30 @@ def build(reads, duration: float, cuts=None):
     bounds, dates = [0.0], []
     if groups[0][0]["first"] > UNDATED_HEAD:
         dates.append("")
-        bounds.append(_snap(groups[0][0]["first"], cuts))
+        bounds.append(_snap(groups[0][0]["first"], cuts, high=groups[0][0]["first"]))
     previous = None
     for found in groups:
         if previous:  # an unstamped stretch separates the two groups
-            bounds.append(_snap(previous["last"], cuts))
+            bounds.append(_snap(previous["last"], cuts, low=previous["last"]))
             dates.append("")
-            bounds.append(_snap(found[0]["first"], cuts))
+            bounds.append(_snap(found[0]["first"], cuts, high=found[0]["first"]))
         dates.append(found[0]["date"])
         for before, after in zip(found, found[1:]):
-            bounds.append(_snap((before["last"] + after["first"]) / 2, cuts))
+            bounds.append(_snap((before["last"] + after["first"]) / 2, cuts,
+                                before["last"], after["first"]))
             dates.append(after["date"])
         previous = found[-1]
     if duration - previous["last"] > UNDATED_GAP:
-        bounds.append(_snap(previous["last"], cuts))
+        bounds.append(_snap(previous["last"], cuts, low=previous["last"]))
         dates.append("")
     bounds.append(duration)
     return [_segment(a, b, d) for a, b, d in zip(bounds, bounds[1:], dates) if b > a]
 
 
-def _snap(time, cuts):
-    near = [c for c in cuts(time - SNAP, 2 * SNAP) if abs(c - time) <= SNAP] if cuts else []
+def _snap(time, cuts, low=0.0, high=float("inf")):
+    """The nearest scene cut that does not cross the reads [low, high] around the boundary."""
+    near = [c for c in cuts(time - SNAP, 2 * SNAP)
+            if abs(c - time) <= SNAP and low - SLACK <= c <= high + SLACK] if cuts else []
     return min(near, key=lambda c: abs(c - time)) if near else time
 
 

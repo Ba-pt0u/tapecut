@@ -58,6 +58,11 @@ class Segments(unittest.TestCase):
         tape = reads((100, "1998-07-14"), (15, "1998-07-04"), (15, "1998-01-14"), (100, "1998-07-14"))
         self.assertEqual(len(segment.build(tape, 230)), 1)
 
+    def test_a_cut_does_not_erase_a_short_date(self):
+        tape = reads((100, "1998-07-14"), (11, "1998-07-18"), (300, None))
+        got = segment.build(tape, 411, lambda a, b: [112.0])
+        self.assertEqual([s["date"] for s in got], ["1998-07-14", "1998-07-18", ""])
+
     def test_nothing_read(self):
         self.assertEqual(segment.build([], 12)[0]["end"], 12)
 

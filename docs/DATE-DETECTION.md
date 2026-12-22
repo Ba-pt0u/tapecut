@@ -81,3 +81,15 @@ Segments on the first video are identical before and after.
 On a 1080p transfer of a standard-definition tape, 9 to 11 of 56 stamped frames were read at
 native resolution and 11 at 960x576; all 56 were read once the frame was scaled to 720x576.
 Every video is therefore analysed at 720x576 (`SIZE` in `frames.py`).
+
+## Evaluation on real footage
+Three tapes (two 576p, one 1080p) with truth read by eye to about 2 s; they include unstamped
+stretches of up to 50 minutes. `boundary` is the share found within 15 s.
+
+| | Tape A | Tape B | Tape C (1080p) |
+|---|---|---|---|
+| M2: time correct / boundaries / false | 50 % / 50 % / 0 | 69 % / 71 % / 1 | 54 % / 33 % / 6 |
+| Now: time correct / boundaries / false | 99.9 % / 100 % / 0 | 99.8 % / 100 % / 0 | 99.7 % / 100 % / 0 |
+| Now: analysis time (7 cores, 2012 CPU) | 526 s / 64 min | 466 s / 98 min | 474 s / 64 min |
+
+The rules above were tuned on these three tapes.
