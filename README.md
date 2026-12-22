@@ -4,18 +4,22 @@ Split digitised camcorder and VHS captures into one video per recording date, us
 the date stamp burned into the picture.
 
 **Status: early development.** What works today: the engine and command line
-(settings, source scanning, naming templates, metadata, H.264 / HEVC / AV1 export
-with hardware detection). Not there yet: date detection, web interface, Docker
-image publication and desktop builds. See [docs/ROADMAP.md](docs/ROADMAP.md).
+(settings, source scanning, camcorder calibration, date detection, naming templates,
+metadata, H.264 / HEVC / AV1 export with hardware detection). Not there yet: web
+interface, Docker image publication and desktop builds. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Try it
 
-Needs Python 3.11+ and `ffmpeg`/`ffprobe` on the PATH.
+Needs Python 3.11 or 3.12 and `ffmpeg`/`ffprobe` on the PATH.
 
 ```sh
+pip install ".[ocr]"
 python -m tapecut config --source ~/Videos/tapes --output ~/Videos/clips
 python -m tapecut scan
 python -m tapecut encoders
+python -m tapecut propose tape.avi            # where is the date stamp?
+python -m tapecut calibrate mycam tape.avi --time 120 --box 330,455,710,520 --date 1998-05-30
+python -m tapecut detect mycam tape.avi -o segments.json
 python -m tapecut export tape.avi segments.json
 ```
 

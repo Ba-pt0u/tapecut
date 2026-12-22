@@ -1,7 +1,8 @@
 # tapecut — notes for Claude Code sessions
 
 Read `docs/ROADMAP.md` first (state, next steps, requirements), then
-`docs/DATE-DETECTION.md` before touching detection.
+`docs/DATE-DETECTION.md` before touching detection. Build the API and UI on
+`docs/INTERFACES.md`.
 
 ## Working rules
 - The maintainer writes in French: reply in French. Code, comments and docs are in English.
