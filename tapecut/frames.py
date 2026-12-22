@@ -13,15 +13,19 @@ def frame_size(info: dict):
     return info["width"], info["height"]
 
 
-def medians(source, info, start: float = 0.0, duration: float | None = None):
+def medians(source, info, start: float = 0.0, duration: float | None = None, area=None):
     """Yield (time of the window centre, median frame): motion blurs out, the stamp stays."""
     import numpy as np
 
     width, height = frame_size(info)
+    filters = f"fps={FPS},format=gray"
+    if area:  # (x, y, width, height) in pixels, cut before the costly median
+        x, y, width, height = area
+        filters += f",crop={width}:{height}:{x}:{y}"
     cmd = [tool("ffmpeg"), "-v", "error", "-nostdin", "-ss", f"{start:.3f}", "-i", str(source)]
     if duration is not None:
         cmd += ["-t", f"{duration:.3f}"]
-    cmd += ["-map", "0:v:0", "-vf", f"fps={FPS},format=gray", "-f", "rawvideo", "-"]
+    cmd += ["-map", "0:v:0", "-vf", filters, "-f", "rawvideo", "-"]
     size = width * height
     window, index, emitted = deque(maxlen=WINDOW), 0, False
     with media_popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as process:
