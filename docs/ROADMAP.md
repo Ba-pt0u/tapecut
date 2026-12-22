@@ -34,7 +34,7 @@ self-hosting.
 | M2 | Detection pipeline, calibration, HTTP API, UI, job queue, state | done; figures on real footage in DATE-DETECTION.md |
 | M3 | Docker image on GHCR | built in CI, published by a `v*` tag |
 | M4 | Desktop apps from a CI matrix (Windows, macOS arm64 + x86_64, Linux) | done, unsigned |
-| M5 | Docs, synthetic fixtures, first release | docs done; release pending |
+| M5 | Docs, synthetic fixtures, first release | done (1.0.0); 1.1.0 redesigns the interface |
 
 ## M2 layout
 | Module | Role |
@@ -55,11 +55,8 @@ Guiding rule: stay a small tool that does one thing. Ideas are ordered by value 
 | 1 | Automatic box proposal (prototype exists on `data/detection-prototype`) | calibration without drawing |
 | 1 | Faster analysis: hardware decoding, recognition-only on a tight box | still 5 to 20 min per tape on an old CPU |
 | 2 | Handle blinking stamps (the 2 s median can erase them) | one late boundary seen on real footage |
-| 1 | Detect and export several tapes in one click | the usual workflow |
 | 2 | Pin build inputs with checksums | reproducible, safer releases |
 | 2 | Run the UI flow in CI with a browser | catch interface regressions |
-| 2 | Undo and keyboard shortcuts in the editor | comfort |
-| 2 | Tape list with pictures and state, time remaining, first-run guidance | comfort |
 | 3 | Clock-time stamps to order clips within a day | finer splitting |
 | 3 | Signed and notarised desktop builds | no warning at first start (paid certificates) |
 
@@ -72,5 +69,5 @@ Out of scope: video restoration, a media library, cloud sync, user accounts.
 - Hardware decoding is not implemented.
 - A blinking stamp can be erased by the 2 s median.
 - Analysis frames are not deinterlaced (export and proxy are); effect not measured.
-- A live-converted stream cannot be sought with the video element's own bar: use the timeline.
+- The interface is checked in Chromium only, not in Safari (used by the macOS window).
 - Calibration is manual; there is no automatic box proposal.

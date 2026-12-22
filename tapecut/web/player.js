@@ -59,7 +59,7 @@ export function createPlayer(tape, onTime) {
   report(0);
 
   return {
-    node, video, live, time, seek,
+    node, video, live, time, seek, toggle,
     close() {
       video.pause();
       video.removeAttribute("src");

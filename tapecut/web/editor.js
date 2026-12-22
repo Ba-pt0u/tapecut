@@ -2,11 +2,13 @@ import { api } from "./api.js";
 import { calibrator } from "./calibrate.js";
 import { h, notify } from "./dom.js";
 import { t } from "./i18n.js";
+import { ACTIVE, jobRow, updateJobRows } from "./jobs.js";
 import { createPlayer } from "./player.js";
 import { segmentCards } from "./segments.js";
+import { help, listen } from "./shortcuts.js";
 import { colourOf, createTimeline } from "./timeline.js";
 
-const ACTIVE = ["queued", "running"];
+const HISTORY = 100; // edits that can be undone
 
 export async function editorView(view, state, id) {
   let tape = await api("GET", `files/${id}`);
@@ -18,6 +20,9 @@ export async function editorView(view, state, id) {
   let closed = false;
   let timer;
   let chosen = tape.profile;
+  let past = [];
+  let future = [];
+  let calibrating = false;
 
   const stage = h("div");
   const timeline = createTimeline(tape.info.duration, {
@@ -26,12 +31,15 @@ export async function editorView(view, state, id) {
       { ...tape.segments[i - 1], end: at }, { ...tape.segments[i], start: at })),
   });
   const cutButton = h("button", { onclick: () => cut() }, `✂ ${t("cut")}`);
+  const undoButton = h("button", { onclick: () => undo() }, `↶ ${t("undo")}`);
+  const redoButton = h("button", { onclick: () => redo() }, `↷ ${t("redo")}`);
   const steps = h("div", { className: "steps" });
+  const hint = h("p", { className: "hint" });
   const status = h("div");
   const list = h("div", { className: "segments" });
-  view.append(h("h2", {}, tape.name), steps, status,
+  view.append(h("h2", {}, tape.name), steps, hint, status,
     h("div", { className: "editor" },
-      h("div", { className: "viewer" }, stage, timeline.node, h("div", { className: "row" }, cutButton)),
+      h("div", { className: "viewer" }, stage, timeline.node, h("div", { className: "row" }, cutButton, undoButton, redoButton), help()),
       list));
 
   const busy = () => jobs.some((j) => j.kind !== "proxy" && ACTIVE.includes(j.status));
@@ -64,17 +72,52 @@ export async function editorView(view, state, id) {
   }
 
   // keepCards: a text field changed, and rebuilding the cards would take the focus away
-  async function save(segments, keepCards = false) {
+  async function save(segments, keepCards = false, remember = true) {
+    if (remember) {
+      past = [...past, tape.segments].slice(-HISTORY);
+      future = [];
+    }
     tape.segments = segments;
     draw(keepCards);
     const edit = ++edits;
     saving = saving.then(async () => {
-      const saved = await api("PUT", `files/${id}/segments`, { segments });
+      const saved = await api("PUT", `files/${id}/segments`, { segments, revision: tape.revision ?? 0 });
       if (edit !== edits) return; // a newer edit is queued: its answer will be shown
       tape = saved;
       draw(keepCards);
-    }).catch((error) => notify(error.message));
+    }).catch(async (error) => {
+      notify(error.message);
+      await reload(); // show what is really stored
+      draw();
+    });
     await saving;
+  }
+
+  function undo() {
+    if (!past.length || busy()) return;
+    future.push(tape.segments);
+    save(past.pop(), false, false);
+  }
+
+  function redo() {
+    if (!future.length || busy()) return;
+    past.push(tape.segments);
+    save(future.pop(), false, false);
+  }
+
+  /** Go to the previous (-1) or next (+1) segment. */
+  function jump(direction) {
+    const now = player.time();
+    const starts = tape.segments.map((s) => s.start);
+    const at = direction > 0 ? starts.find((s) => s > now + 0.5) : starts.findLast((s) => s < now - 1.5);
+    if (at !== undefined) player.seek(at);
+  }
+
+  /** Reload the tape; after a new detection the undo history no longer applies. */
+  async function reload() {
+    const revision = tape.revision;
+    tape = await api("GET", `files/${id}`);
+    if (tape.revision !== revision) past = [], future = [];
   }
 
   async function start(kind, extra = {}) {
@@ -86,6 +129,7 @@ export async function editorView(view, state, id) {
   }
 
   function cut() {
+    if (busy()) return;
     const at = Math.round(player.time() * 100) / 100;
     const segments = tape.segments.length ? tape.segments
       : [{ start: 0, end: tape.info.duration, date: "", title: "", place: "", flags: [] }];
@@ -135,19 +179,26 @@ export async function editorView(view, state, id) {
         } }, t("retag")) : ""));
   }
 
+  function drawHint() {
+    const settingsLink = () => h("a", { href: "#settings" }, t("settings"));
+    if (!profiles.length) hint.replaceChildren(t("hintCalibrate"));
+    else if (tape.segments.length && !state.settings.output) hint.replaceChildren(t("hintOutput"), " ", settingsLink());
+    else hint.replaceChildren();
+    hint.hidden = !hint.childNodes.length;
+  }
+
   function draw(keepCards = false) {
     // redrawing replaces the fields: keep the one being used focused
     const focused = document.activeElement?.dataset?.focus;
     const scrolled = list.scrollTop;
     drawSteps();
+    drawHint();
+    undoButton.disabled = busy() || !past.length;
+    redoButton.disabled = busy() || !future.length;
     timeline.draw(tape.segments, busy());
     cutButton.disabled = busy();
     status.replaceChildren(busy() ? h("p", { className: "muted" }, t("working")) : "",
-      ...jobs.slice(-3).map((j) => h("div", { className: "row" },
-        `${t(`${j.kind}_job`)} : ${t(j.status)}`,
-        ACTIVE.includes(j.status) && h("progress", { value: j.progress }),
-        ACTIVE.includes(j.status) && h("button", { onclick: () => api("DELETE", `jobs/${j.id}`) }, t("cancel")),
-        j.error && h("span", { className: "flag" }, j.error))));
+      ...jobs.slice(-3).map(jobRow));
     if (keepCards) {
       list.querySelectorAll(".segment").forEach((card, i) => {
         card.style.borderLeftColor = colourOf(tape.segments, tape.segments[i]);
@@ -168,7 +219,9 @@ export async function editorView(view, state, id) {
   function showCalibrator() {
     const at = player.time();
     player.close();
+    calibrating = true;
     stage.replaceChildren(calibrator(tape, at, (profile) => {
+      calibrating = false;
       if (profile) profiles = [...profiles, profile], chosen = profile.id;
       showPlayer(at);
       draw();
@@ -183,15 +236,13 @@ export async function editorView(view, state, id) {
       jobs = (await api("GET", "jobs")).jobs.filter((j) => j.tape === id);
       const finished = before.filter((b) => !jobs.some((j) => j.id === b.id && ACTIVE.includes(j.status)));
       if (finished.length) {
-        tape = await api("GET", `files/${id}`);
+        await reload();
         if (finished.some((j) => j.kind === "proxy")) showPlayer(player.time());
       }
       if (closed) return;
       // redraw rows only when something ended, so that typing is not interrupted
       if (finished.length) draw();
-      else for (const bar of status.querySelectorAll("progress")) {
-        bar.value = jobs.find((j) => j.status === "running")?.progress ?? bar.value;
-      }
+      else updateJobRows(status, jobs);
       poll();
     }, 1000);
   }
@@ -199,7 +250,16 @@ export async function editorView(view, state, id) {
   showPlayer();
   draw();
   poll();
+  const unlisten = listen({
+    toggle: () => !calibrating && player.toggle(),
+    seekBy: (step) => (calibrating ? false : player.seek(player.time() + step)),
+    segment: (direction) => (calibrating || !tape.segments.length ? false : jump(direction)),
+    cut: () => (calibrating ? false : cut()),
+    undo: () => (calibrating ? false : undo()),
+    redo: () => (calibrating ? false : redo()),
+  });
   return () => {
+    unlisten();
     closed = true;
     clearTimeout(timer);
     player.close();

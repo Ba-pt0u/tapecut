@@ -71,3 +71,18 @@ dialog ul { max-height: 50vh; overflow: auto; list-style: none; padding: 0; }
 dialog li button { width: 100%; text-align: left; border: 0; background: none; color: inherit; }
 progress { width: 12rem; }
 @media (max-width: 40rem) { .field { grid-template-columns: 1fr; } }
+
+.tapes { display: flex; flex-direction: column; gap: .5rem; }
+.tape { display: grid; grid-template-columns: auto 8rem minmax(0, 1fr); gap: .8rem; align-items: center; border: 1px solid var(--line); border-radius: 6px; padding: .5rem; }
+.tape .thumb img { min-height: 3rem; }
+.tape .name { font-weight: 600; overflow-wrap: anywhere; }
+.badge { font-size: .8rem; border: 1px solid var(--line); border-radius: 1rem; padding: 0 .5rem; white-space: nowrap; }
+.badge.statusReview { border-color: var(--accent); }
+.badge.statusExported { border-color: #2e8b3d; color: #2e8b3d; }
+.welcome { border: 1px solid var(--accent); border-radius: 6px; padding: 0 1rem; margin-bottom: 1rem; }
+.welcome li.done::after { content: " ✓"; color: #2e8b3d; }
+.hint { border-left: 4px solid var(--accent); padding-left: .6rem; }
+.shortcuts dl { display: grid; grid-template-columns: auto 1fr; gap: .2rem 1rem; margin: .5rem 0; }
+.shortcuts dd { margin: 0; }
+@media (max-width: 30rem) { .tape { grid-template-columns: auto 5rem minmax(0, 1fr); } }
+[hidden] { display: none !important; }
