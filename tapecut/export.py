@@ -4,7 +4,7 @@ import subprocess
 from pathlib import Path
 
 from . import encode, naming
-from .media import probe, tool
+from .media import probe, run as media_run, tool
 
 
 def metadata_args(segment: dict):
@@ -74,7 +74,7 @@ def export_segment(source: Path, segment: dict, settings, index: int = 1) -> Pat
     try:
         for attempt in attempts:
             inputs, output = encode.plan(settings.profile, attempt, deinterlace)
-            run = subprocess.run(command(source, partial, segment, inputs, output),
+            run = media_run(command(source, partial, segment, inputs, output),
                                  capture_output=True, text=True, errors="replace")
             if run.returncode == 0:
                 final = naming.unique(final)
@@ -89,7 +89,7 @@ def retag(clip: Path, segment: dict) -> None:
     """Remux an exported clip with new metadata, without re-encoding."""
     partial = clip.with_name(f".{clip.stem}.part")
     try:
-        run = subprocess.run(
+        run = media_run(
             [tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-i", str(clip), "-map", "0",
              "-map_metadata", "-1", "-c", "copy", *metadata_args(segment),
              "-movflags", "+faststart", "-f", "mp4", str(partial)],

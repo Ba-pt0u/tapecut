@@ -2,7 +2,7 @@ import subprocess
 import sys
 from functools import lru_cache
 
-from .media import tool
+from .media import run as media_run, tool
 
 # quality numbers are per encoder family: their scales are not comparable
 PROFILES = {
@@ -45,7 +45,7 @@ def works(codec: str, backend: str) -> bool:
            "-f", "lavfi", "-i", "color=size=640x480:rate=25",
            "-frames:v", "5", "-vf", ",".join(filters), *output, "-f", "null", "-"]
     try:
-        return subprocess.run(cmd, capture_output=True, timeout=30).returncode == 0
+        return media_run(cmd, capture_output=True, timeout=30).returncode == 0
     except subprocess.TimeoutExpired:
         return False
 

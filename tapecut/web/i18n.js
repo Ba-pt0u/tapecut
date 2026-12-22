@@ -16,6 +16,7 @@ const TEXT = {
     geocoding: "Look places up online (sends the typed text to OpenStreetMap)", language: "Language", here: "Use this folder", up: "Up",
     detect_job: "Detection", export_job: "Export", proxy_job: "Proxy", queued: "queued", running: "running", done: "done",
     failed: "failed", cancelled: "cancelled", noOcr: "Date detection is unavailable: the OCR extra is not installed.",
+    quit: "Quit", closed: "tapecut is closed.", playbackFailed: "This video cannot be played live here: make a proxy.",
     working: "A job is running on this tape: editing is paused.",
   },
   fr: {
@@ -35,6 +36,7 @@ const TEXT = {
     geocoding: "Chercher les lieux en ligne (envoie le texte saisi à OpenStreetMap)", language: "Langue", here: "Utiliser ce dossier", up: "Remonter",
     detect_job: "Détection", export_job: "Export", proxy_job: "Proxy", queued: "en attente", running: "en cours", done: "terminé",
     failed: "échec", cancelled: "annulé", noOcr: "Détection des dates indisponible : l'extra OCR n'est pas installé.",
+    quit: "Quitter", closed: "tapecut est fermé.", playbackFailed: "La lecture directe est impossible ici : créez un proxy.",
     working: "Une tâche tourne sur cette cassette : l'édition est suspendue.",
   },
 };

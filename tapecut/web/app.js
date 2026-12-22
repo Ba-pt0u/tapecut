@@ -15,6 +15,12 @@ async function route() {
   try {
     const state = await api("GET", "state");
     setLanguage(state.settings.language);
+    const quit = document.getElementById("quit");
+    quit.hidden = !state.desktop;
+    quit.onclick = async () => {
+      await api("POST", "quit");
+      document.body.replaceChildren(t("closed"));
+    };
     if (!state.ocr) notify(t("noOcr"));
     const [page, id] = location.hash.slice(1).split("/");
     view.replaceChildren();

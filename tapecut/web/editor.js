@@ -40,6 +40,9 @@ export async function editorView(view, state, id) {
   function showPlayer(at = 0) {
     player?.close();
     player = createPlayer(tape, onTime);
+    if (player.live) {
+      player.video.addEventListener("error", () => notify(t("playbackFailed")));
+    }
     const note = tape.direct ? null : h("div", { className: "row muted" },
       t(tape.proxy ? "useProxy" : "converted"),
       !tape.proxy && h("button", { onclick: () => start("proxy") }, t("makeProxy")));

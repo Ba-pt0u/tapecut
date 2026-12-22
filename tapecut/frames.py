@@ -4,7 +4,7 @@ import re
 import subprocess
 from collections import deque
 
-from .media import tool
+from .media import popen as media_popen, run as media_run, tool
 
 FPS, WINDOW, STEP = 5, 10, 5  # median over 2 s, sliding by 1 s
 
@@ -24,7 +24,7 @@ def medians(source, info, start: float = 0.0, duration: float | None = None):
     cmd += ["-map", "0:v:0", "-vf", f"fps={FPS},format=gray", "-f", "rawvideo", "-"]
     size = width * height
     window, index, emitted = deque(maxlen=WINDOW), 0, False
-    with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as process:
+    with media_popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as process:
         try:
             while len(data := process.stdout.read(size)) == size:
                 window.append(np.frombuffer(data, np.uint8).reshape(height, width))
@@ -41,7 +41,7 @@ def medians(source, info, start: float = 0.0, duration: float | None = None):
 def scene_cuts(source, start: float, duration: float):
     """Times of hard cuts inside [start, start + duration]."""
     start = max(0.0, start)
-    run = subprocess.run(
+    run = media_run(
         [tool("ffmpeg"), "-v", "info", "-nostdin", "-ss", f"{start:.3f}", "-t", f"{duration:.3f}",
          "-i", str(source), "-map", "0:v:0", "-vf", "scale=160:120,select='gt(scene,0.3)',showinfo",
          "-f", "null", "-"],
@@ -57,7 +57,7 @@ def jpeg(source, at: float, median: bool = False, info: dict | None = None) -> b
 
         for _, frame in medians(source, info, max(0.0, at - 1), 2):
             return cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 90])[1].tobytes()
-    data = subprocess.run(
+    data = media_run(
         [tool("ffmpeg"), "-v", "error", "-nostdin", "-ss", f"{at:.3f}", "-i", str(source),
          "-frames:v", "1", "-f", "image2", "-c:v", "mjpeg", "-q:v", "3", "-"],
         capture_output=True).stdout

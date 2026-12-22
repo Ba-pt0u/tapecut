@@ -26,7 +26,11 @@ def main(argv=None) -> int:
     srv.add_argument("--host", default="127.0.0.1")
     srv.add_argument("--port", type=int, default=0, help="0 picks a free port")
     srv.add_argument("--no-browser", action="store_true")
+    sub.add_parser("selftest", help="check the installation on a generated tape")
     args = parser.parse_args(argv)
+    if args.cmd == "selftest":
+        from . import selftest
+        return selftest.run()
     settings = config.load()
 
     if args.cmd == "config":

@@ -5,7 +5,7 @@ import subprocess
 from pathlib import Path
 
 from . import config, encode
-from .media import tool
+from .media import popen as media_popen, tool
 
 
 def path(tape_id: str, height: int) -> Path:
@@ -30,7 +30,7 @@ def stream(source, info, height, start=0.0, hardware="auto"):
     """A running ffmpeg whose stdout is a fragmented MP4 starting at `start`."""
     cmd = _command(source, info, height, start, hardware)
     cmd += ["-movflags", "frag_keyframe+empty_moov+default_base_moof", "-f", "mp4", "-"]
-    return subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    return media_popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
 
 
 def build(tape_id, source, info, height, hardware="auto", progress=None, cancelled=None) -> Path:
@@ -42,7 +42,7 @@ def build(tape_id, source, info, height, hardware="auto", progress=None, cancell
         for attempt in attempts:  # a hardware encoder can fail on a particular file
             cmd = _command(source, info, height, hardware=attempt)
             cmd += ["-movflags", "+faststart", "-progress", "-", "-f", "mp4", str(partial)]
-            with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            with media_popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                   text=True) as process:
                 for line in process.stdout:
                     if cancelled and cancelled():

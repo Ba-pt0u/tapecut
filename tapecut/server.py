@@ -12,6 +12,8 @@ import os
 import re
 import secrets
 import shutil
+import threading
+import time
 import urllib.parse
 import urllib.request
 import webbrowser
@@ -25,6 +27,8 @@ WEB = Path(__file__).parent / "web"
 LOOPBACK = ("127.0.0.1", "localhost", "::1")
 GEOCODER = "https://nominatim.openstreetmap.org/search"
 MAX_BODY = 4 << 20
+MAX_STREAMS = 4      # live conversions at once
+AUTH_DELAY = 1.0     # seconds lost on a wrong password
 CSP = "default-src 'self'; img-src 'self' blob:; media-src 'self'; frame-ancestors 'none'"
 
 
@@ -70,11 +74,16 @@ def update_settings(changes: dict, roots) -> config.Settings:
 class Server(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, host="127.0.0.1", port=0, password="", roots=None, run_jobs=True):
+    def __init__(self, host="127.0.0.1", port=0, password="", roots=None, run_jobs=True,
+                 desktop=False):
         self.local = host in LOOPBACK
         if not self.local and not password:
             raise ValueError("set TAPECUT_PASSWORD to listen beyond this machine")
         self.password = password
+        self.desktop = desktop
+        self.on_quit = None
+        self.streams = threading.BoundedSemaphore(MAX_STREAMS)
+        self.failures = threading.Lock()  # one password guess at a time
         self.token = secrets.token_urlsafe(24)
         if roots is None and not self.local:
             roots = [Path.home()]
@@ -106,6 +115,8 @@ def route(method, pattern):
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     server_version = "tapecut"
+    sys_version = ""
+    timeout = 60  # drop clients that stop talking
 
     def log_message(self, *args):
         pass  # URLs would put the token and file ids in logs
@@ -170,6 +181,9 @@ class Handler(BaseHTTPRequestHandler):
                 if hmac.compare_digest(given, server.password.encode()):
                     return
             self.close_connection = True
+            if kind:
+                with server.failures:
+                    time.sleep(AUTH_DELAY)
             self._send(401, b"", "text/plain", {"WWW-Authenticate": 'Basic realm="tapecut"'})
             return
         cookie = f"tapecut{server.server_address[1]}"
@@ -262,7 +276,7 @@ def state(request):
         ocr = True
     except Exception:
         ocr = False
-    return {"version": __version__, "settings": asdict(settings), "ocr": ocr,
+    return {"version": __version__, "settings": asdict(settings), "ocr": ocr, "desktop": request.server.desktop,
             "profiles": list(profiles.load().values()), "jobs": request.server.queue.list()}
 
 
@@ -352,6 +366,8 @@ def video(request, tape_id):
 def stream(request, tape_id):
     tape = project.load(tape_id)
     settings = config.load()
+    if not request.server.streams.acquire(timeout=10):
+        raise Error(503, "too many videos are being converted")
     process = proxy.stream(project.source_of(tape), tape["info"], settings.proxy_height,
                            max(0.0, float(request.query.get("t", 0))), settings.hardware)
     try:
@@ -363,6 +379,7 @@ def stream(request, tape_id):
         process.kill()
         process.stdout.close()
         process.wait()
+        request.server.streams.release()
 
 
 @route("POST", r"/api/calibrate")
@@ -400,6 +417,14 @@ def add_job(request):
 @route("DELETE", r"/api/jobs/(\w+)")
 def cancel_job(request, job_id):
     request.server.queue.cancel(job_id)
+
+
+@route("POST", r"/api/quit")
+def quit_application(request):
+    if not request.server.desktop or not request.server.on_quit:
+        raise Error(403, "only the desktop application can be closed from here")
+    request._json({})
+    threading.Timer(0.2, request.server.on_quit).start()
 
 
 @route("GET", r"/api/geocode")
