@@ -92,4 +92,14 @@ stretches of up to 50 minutes. `boundary` is the share found within 15 s.
 | Now: time correct / boundaries / false | 99.9 % / 100 % / 0 | 99.8 % / 100 % / 0 | 99.7 % / 100 % / 0 |
 | Now: analysis time (7 cores, 2012 CPU) | 526 s / 64 min | 466 s / 98 min | 474 s / 64 min |
 
-The rules above were tuned on these three tapes.
+The rules above were tuned on these three tapes. Two more tapes, evaluated afterwards with no
+change to the code:
+
+| | Tape D (132 min) | Tape E (69 min, other camcorder) |
+|---|---|---|
+| time correct / boundaries / false | 99.4 % / 92 % / 1 | 99.7 % / 100 % / 0 |
+| analysis time | 1357 s | 300 s |
+
+Known limit: where the stamp blinks, the 2 s median can erase it. On tape D this placed one
+boundary 41 s late. Build the truth from medians or full-rate frames: isolated frames miss a
+blinking stamp.
