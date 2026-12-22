@@ -31,10 +31,10 @@ self-hosting.
 |---|---|---|
 | M0 | Engine, CLI, evaluation metrics, tests, CI | done |
 | M1 | Choose how to read the stamp | done, see DATE-DETECTION.md |
-| M2 | Detection pipeline, calibration, HTTP API, UI, job queue, state | built, tested on synthetic data only; see DATA-TASKS.md |
-| M3 | Docker image published on GHCR | next |
-| M4 | Desktop apps from a CI matrix (Windows, macOS arm64 + x86_64, Linux) | |
-| M5 | Docs, synthetic fixtures, first release | |
+| M2 | Detection pipeline, calibration, HTTP API, UI, job queue, state | done; real-footage figures in progress (DATA-TASKS.md) |
+| M3 | Docker image on GHCR | built in CI, published by a `v*` tag |
+| M4 | Desktop apps from a CI matrix (Windows, macOS arm64 + x86_64, Linux) | done, unsigned |
+| M5 | Docs, synthetic fixtures, first release | docs done; release pending |
 
 ## M2 layout
 | Module | Role |
@@ -47,25 +47,26 @@ self-hosting.
 | `tapecut/project.py`, `jobs.py` | state per content hash, persisted queue |
 | `tapecut/server.py`, `tapecut/web/` | HTTP API (standard library) and UI |
 
-## M3 notes
-- Install the `ocr` extra in the image; `opencv-python` (pulled by the OCR package) needs
-  system libraries that the slim base lacks.
-- Run `serve --host 0.0.0.0 --port 8000`, with `TAPECUT_PASSWORD` mandatory and
-  `TAPECUT_ROOTS=/videos:/output`.
-- Basic auth has no rate limit and no TLS: document a reverse proxy.
+## After 1.0
+Guiding rule: stay a small tool that does one thing. Ideas are ordered by value for effort.
 
-## Security and robustness checklist
-- Desktop server: bind 127.0.0.1 on a random port, per-launch token, check the Host header.
-- Guard every client-supplied path against traversal.
-- Docker: run as non-root with PUID/PGID.
-- Geocoding sends place text to a third party: make it explicit and optional.
-- Check metadata retention for each output container.
-- Releases: link the exact ffmpeg source (GPL); document how to open unsigned apps.
+| Priority | Improvement | Why |
+|---|---|---|
+| 1 | Automatic box proposal (prototype exists on `data/detection-prototype`) | calibration without drawing |
+| 1 | Faster analysis: sparser sampling, hardware decoding | hours of tape |
+| 1 | Detect and export several tapes in one click | the usual workflow |
+| 2 | Pin build inputs with checksums | reproducible, safer releases |
+| 2 | Run the UI flow in CI with a browser | catch interface regressions |
+| 2 | Undo in the segment editor; drag boundaries on the timeline | comfort |
+| 3 | Clock-time stamps to order clips within a day | finer splitting |
+| 3 | Signed and notarised desktop builds | no warning at first start (paid certificates) |
+
+Out of scope: video restoration, a media library, cloud sync, user accounts.
 
 ## Known limits
 - Hardware encoding depends on the machine; old Intel iGPUs only do H.264, so HEVC and
   AV1 fall back to the CPU there.
 - Hardware encode backends other than VAAPI H.264 have not been tested on real devices.
-- Hardware decoding is not implemented yet.
+- Hardware decoding is not implemented.
 - A live-converted stream cannot be sought with the video element's own bar: use the timeline.
 - Calibration is manual; there is no automatic box proposal.
