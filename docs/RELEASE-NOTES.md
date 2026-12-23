@@ -1,14 +1,13 @@
-A redesigned interface.
+A new look, and easier review of long tapes.
 
-- Editor: player and segments side by side, three visible steps, a timeline showing the dates
-  whose boundaries can be dragged, a picture for each segment, own playback controls.
-- Undo, redo and keyboard shortcuts.
-- Tape list with pictures and state; detect or export several tapes at once.
-- Time remaining during long jobs, and guidance at the first start.
-- Fixes: two pages drawn over each other, focus lost between fields, wrong duration shown
-  while a tape is converted on the fly.
+- New logo and interface: guided first start, tapes shown as film strips of their days, a dark
+  editor, a calibration screen of its own and a list of the files before each export.
+- Tape list in a foldable sidebar.
+- Timeline: drag or wheel to move, picture and time on hover, no more black screen or jumping
+  layout while seeking.
+- Suggested cuts where the picture changes abruptly: jump with N and P, or cut at all of them.
 
-Projects and settings from 1.0.0 are kept.
+Projects and settings from 1.1.0 are kept.
 
 The desktop packages are not signed: see the user guide for the first start. Check the
 segments before relying on them.
