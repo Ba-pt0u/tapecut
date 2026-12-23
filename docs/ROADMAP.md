@@ -34,7 +34,7 @@ self-hosting.
 | M2 | Detection pipeline, calibration, HTTP API, UI, job queue, state | done; figures on real footage in DATE-DETECTION.md |
 | M3 | Docker image on GHCR | built in CI, published by a `v*` tag |
 | M4 | Desktop apps from a CI matrix (Windows, macOS arm64 + x86_64, Linux) | done, unsigned |
-| M5 | Docs, synthetic fixtures, first release | done (1.0.0); 1.1.0 and 1.2.0 redesign the interface |
+| M5 | Docs, synthetic fixtures, first release | done (1.0.0); 1.1.0 to 1.2.1 rework the interface |
 
 ## M2 layout
 | Module | Role |
