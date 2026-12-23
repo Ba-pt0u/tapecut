@@ -1,7 +1,6 @@
-# Interface redesign — proposal under review
+# Interface redesign
 
-Static mock-ups only: nothing here is used by the application yet.
-Rebuild with `python build.py && node shoot.js` (needs Playwright).
+The mock-ups agreed before implementation; `docs/screenshots/` shows the result.
 
 ## Journey
 1. **First start** — two folders, then the tapes.
@@ -19,5 +18,5 @@ Rebuild with `python build.py && node shoot.js` (needs Playwright).
 | Ink / blue / amber / red | `#16203A` `#2440D8` `#FFB000` `#E5484D` | text / action / dates / playhead |
 | Fonts | Figtree and VT323, served by the application (OFL) | no network access needed |
 
-## Not decided yet
-Mobile layouts, the settings page, error states, and the light or dark choice for the editor.
+## Differences in the application
+Batch selection stays in the tape list; the editor is always dark, other pages follow the system.

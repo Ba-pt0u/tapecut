@@ -16,9 +16,10 @@ binaries += [(str(p), "bin") for p in (root / "packaging/bin").glob("ff*") if p.
 analysis = Analysis([str(root / "packaging/launch.py")], pathex=[str(root)], datas=datas,
                     binaries=binaries, hiddenimports=hidden, excludes=["tkinter", "matplotlib"])
 exe = EXE(PYZ(analysis.pure), analysis.scripts, [], exclude_binaries=True, name="tapecut",
-          console=False, upx=False)
+          console=False, upx=False,
+          icon=str(root / "packaging/tapecut.ico") if sys.platform == "win32" else None)
 folder = COLLECT(exe, analysis.binaries, analysis.datas, name="tapecut", upx=False)
 if sys.platform == "darwin":
-    BUNDLE(folder, name="tapecut.app", bundle_identifier="io.github.ba-pt0u.tapecut",
+    BUNDLE(folder, name="tapecut.app", icon=str(root / "packaging/tapecut.icns"), bundle_identifier="io.github.ba-pt0u.tapecut",
            version=__version__, info_plist={"NSHighResolutionCapable": True,
                                             "NSAppTransportSecurity": {"NSAllowsLocalNetworking": True}})

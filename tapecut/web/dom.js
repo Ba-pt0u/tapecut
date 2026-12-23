@@ -21,3 +21,14 @@ export function notify(message) {
   notice.textContent = message || "";
   notice.hidden = !message;
 }
+
+/** A date written the way camcorders burn it in: 14.07.1998. */
+export function stampText(date) {
+  return date.split("-").reverse().join(".");
+}
+
+/** A picture of the tape a little after the start of a segment. */
+export function thumbUrl(tapeId, segment) {
+  const at = Math.min(segment.start + 2, (segment.start + segment.end) / 2);
+  return `/api/files/${tapeId}/thumb?t=${at.toFixed(1)}`;
+}

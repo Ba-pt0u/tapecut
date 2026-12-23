@@ -61,6 +61,7 @@ def summary(project: dict, settings) -> dict:
     return {"id": project["id"], "name": project["name"], "source": project["source"],
             "info": project["info"], "analysed": project["analysed"], "profile": project["profile"],
             "segments": len(project["segments"]), "kept": len(kept),
+            "clips": [{k: s.get(k) for k in ("start", "end", "date", "skip")} for s in project["segments"]],
             "done": sum(exported(project, s, settings) for s in kept)}
 
 

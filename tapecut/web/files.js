@@ -2,6 +2,8 @@ import { api } from "./api.js";
 import { clock, h, notify } from "./dom.js";
 import { t } from "./i18n.js";
 import { ACTIVE, jobRow, updateJobRows } from "./jobs.js";
+import { pickFolder } from "./settings.js";
+import { filmStrip } from "./strip.js";
 
 /** What the tape needs next. */
 function progressOf(file) {
@@ -10,29 +12,54 @@ function progressOf(file) {
   return file.done === file.kept ? "statusExported" : "statusReview";
 }
 
-/** Shown until folders are chosen: the three things to do, in order. */
-function welcome(settings) {
-  const folders = settings.sources.length > 0 && !!settings.output;
+const FILTERS = {
+  filterAll: () => true,
+  filterTodo: (f) => !f.id || ["statusNew", "statusEmpty", "statusReview"].includes(progressOf(f)),
+  filterDone: (f) => !!f.id && progressOf(f) === "statusExported",
+};
+
+/** First start: the two folders, and nothing else to think about. */
+function firstStart(settings) {
+  const choose = async (key) => {
+    const path = await pickFolder(key === "output" ? settings.output : "");
+    if (!path) return;
+    const change = key === "output" ? { output: path } : { sources: [...new Set([...settings.sources, path])] };
+    await api("PUT", "settings", change);
+    dispatchEvent(new Event("tapecut:reload"));
+  };
+  const row = (label, value, key) => h("div", {},
+    h("p", { className: "field-label" }, t(label)),
+    h("div", { className: "line" }, h("span", { className: `input${value ? "" : " muted"}` }, value || t("noFolder")),
+      h("button", { className: key, onclick: () => choose(key) }, t("choose"))));
   return h("section", { className: "welcome" },
-    h("h2", {}, t("welcome")),
-    h("ol", {},
-      h("li", { className: folders ? "done" : "" }, h("a", { href: "#settings" }, t("welcomeFolders"))),
-      h("li", {}, t("welcomeCalibrate")),
-      h("li", {}, t("welcomeExport"))));
+    h("h1", {}, t("promise")),
+    h("p", { className: "muted" }, t("promiseDetail")),
+    h("div", { className: "panel" },
+      row("whereTapes", settings.sources.join(", "), "sources"),
+      row("whereClips", settings.output, "output")));
 }
 
-export async function filesView(view, state) {
+export async function filesView(view, state, header) {
+  const { sources, output } = state.settings;
+  if (!sources.length || !output) {
+    view.append(firstStart(state.settings));
+    return undefined;
+  }
   let files = [];
   let jobs = state.jobs;
   let timer;
   let closed = false;
+  let filter = "filterAll";
   const selected = new Set();
   const profiles = state.profiles;
 
   const scanButton = h("button", { onclick: scan }, t("scan"));
+  header.actions.replaceChildren(scanButton);
+  const heading = h("h1");
+  const filters = h("div", { className: "filters" });
   const all = h("input", { type: "checkbox", disabled: true, onchange: () => {
     selected.clear();
-    if (all.checked) files.forEach((f) => f.id && selected.add(f.id));
+    if (all.checked) files.filter(FILTERS[filter]).forEach((f) => f.id && selected.add(f.id));
     draw();
   } });
   const camcorder = h("select", { "aria-label": t("camcorder") },
@@ -40,29 +67,27 @@ export async function filesView(view, state) {
   camcorder.value = profiles.at(-1)?.id ?? "";
   const detect = h("button", { onclick: () => batch("detect") });
   const exportButton = h("button", { onclick: () => batch("export") });
-  const toolbar = h("div", { className: "row" }, scanButton,
-    h("label", {}, all, ` ${t("selectAll")}`), profiles.length ? camcorder : "", detect, exportButton);
   const list = h("div", { className: "tapes" });
-  const { sources, output } = state.settings;
-  view.append(!sources.length || !output ? welcome(state.settings) : "", toolbar, list);
+  view.append(h("div", { className: "library" },
+    h("div", { className: "row" }, heading, h("span", { className: "grow" }), filters),
+    h("div", { className: "row batch" }, h("label", { className: "toggle" }, all, ` ${t("selectAll")}`),
+      profiles.length ? camcorder : "", detect, exportButton),
+    list));
 
   const activeJob = (id) => jobs.findLast((j) => j.tape === id && ACTIVE.includes(j.status));
   // a proxy being made does not prevent detecting or exporting
-  const chosen = () => files.filter((f) => selected.has(f.id)
-    && !jobs.some((j) => j.tape === f.id && j.kind !== "proxy" && ACTIVE.includes(j.status)));
+  const working = (id) => jobs.some((j) => j.tape === id && j.kind !== "proxy" && ACTIVE.includes(j.status));
+  const chosen = () => files.filter((f) => selected.has(f.id) && !working(f.id));
   const eligible = {
     detect: () => (profiles.length && state.ocr ? chosen() : []),
-    export: () => (output ? chosen().filter((f) => f.kept > f.done) : []),
+    export: () => chosen().filter((f) => f.kept > f.done),
   };
+  const profileFor = (file) => (profiles.some((p) => p.id === file.profile) ? file.profile : camcorder.value);
 
-  async function batch(kind) {
-    const tapes = eligible[kind]();
-    if (kind === "detect" && tapes.some((f) => f.segments) && !confirm(t("overwriteBatch"))) return;
+  async function queue(kind, tapes) {
     try {
       for (const file of tapes) {
-        const known = profiles.some((p) => p.id === file.profile);
-        await api("POST", "jobs", { kind, id: file.id,
-          ...(kind === "detect" && { profile: known ? file.profile : camcorder.value }) });
+        await api("POST", "jobs", { kind, id: file.id, ...(kind === "detect" && { profile: profileFor(file) }) });
         selected.delete(file.id); // so that trying again does not queue it twice
       }
     } finally { // show what was queued, even if a later request failed
@@ -72,17 +97,34 @@ export async function filesView(view, state) {
     }
   }
 
-  function card(file) {
-    const job = activeJob(file.id) ?? jobs.findLast((j) => j.tape === file.id && j.status === "failed");
-    if (!file.id) {
-      return h("article", { className: "tape" }, h("span", {}), h("span", {}),
-        h("div", {}, h("strong", {}, file.name), h("div", { className: "flag" }, file.error)));
-    }
+  async function batch(kind) {
+    const tapes = eligible[kind]();
+    if (kind === "detect" && tapes.some((f) => f.segments) && !confirm(t("overwriteBatch"))) return;
+    await queue(kind, tapes);
+  }
+
+  /** The one next step of a tape. */
+  function action(file) {
+    const open = () => { location.hash = `#tape/${file.id}`; };
     const status = progressOf(file);
-    const at = Math.min(60, file.info.duration / 10);
+    if (working(file.id)) return h("button", { onclick: open }, t("open"));
+    if (status === "statusReview") return h("button", { className: "primary", onclick: open }, t("review"));
+    if (status === "statusNew" && profiles.length && state.ocr) {
+      return h("button", { onclick: () => queue("detect", [file]) }, t("detect"));
+    }
+    return h("button", { onclick: open }, t("open"));
+  }
+
+  function card(file) {
+    if (!file.id) {
+      return h("article", { className: "tape" }, h("span", {}),
+        h("div", {}, h("h2", {}, file.name), h("p", { className: "flag" }, file.error)));
+    }
+    const job = activeJob(file.id) ?? jobs.findLast((j) => j.tape === file.id && j.status === "failed");
     const details = [clock(file.info.duration),
       file.segments && t("segmentCount", file.segments),
       file.done && t("exportCount", file.done, file.kept)].filter(Boolean).join(" · ");
+    const status = progressOf(file);
     return h("article", { className: "tape" },
       h("input", { type: "checkbox", checked: selected.has(file.id), "aria-label": `${t("select")} ${file.name}`,
         "data-focus": file.id, onchange: (e) => {
@@ -90,13 +132,13 @@ export async function filesView(view, state) {
           else selected.delete(file.id);
           drawToolbar();
         } }),
-      h("a", { className: "thumb", href: `#tape/${file.id}`, tabIndex: -1, "aria-hidden": "true" },
-        h("img", { src: `/api/files/${file.id}/thumb?t=${at.toFixed(1)}`, alt: "", loading: "lazy" })),
       h("div", {},
-        h("a", { className: "name", href: `#tape/${file.id}` }, file.name), " ",
-        h("span", { className: `badge ${status}` }, t(status)),
-        h("div", { className: "muted" }, details),
-        job && jobRow(job)));
+        h("h2", {}, h("a", { className: "name", href: `#tape/${file.id}` }, file.name)),
+        h("p", { className: "muted" }, details),
+        h("span", { className: `badge ${status}` }, t(status))),
+      h("div", {}, h("a", { href: `#tape/${file.id}`, tabIndex: -1, "aria-hidden": "true" }, filmStrip(file)),
+        job && jobRow(job)),
+      action(file));
   }
 
   function drawToolbar() {
@@ -105,17 +147,26 @@ export async function filesView(view, state) {
       button.textContent = `${t(kind)}${count ? ` (${count})` : ""}`;
       button.disabled = !count;
     }
-    all.disabled = !files.some((f) => f.id);
-    all.checked = selected.size > 0 && files.every((f) => !f.id || selected.has(f.id));
+    const shown = files.filter(FILTERS[filter]).filter((f) => f.id);
+    all.disabled = !shown.length;
+    all.checked = shown.length > 0 && shown.every((f) => selected.has(f.id));
   }
 
   function draw() {
     const focused = document.activeElement?.dataset?.focus;
-    toolbar.hidden = !files.length && !sources.length;
-    list.replaceChildren(...(files.length ? files.map(card)
-      : sources.length ? [h("p", {}, t("noFiles"))] : []));
+    heading.textContent = t("tapeCount", files.length);
+    filters.replaceChildren(...Object.entries(FILTERS).map(([key, keep]) => h("button", {
+      className: key === filter ? "primary" : "", "aria-pressed": String(key === filter), "data-focus": key,
+      onclick: () => {
+        filter = key;
+        selected.clear();
+        draw();
+      } }, t(key, files.filter(keep).length))));
+    const shown = files.filter(FILTERS[filter]);
+    list.replaceChildren(...(shown.length ? shown.map(card)
+      : [h("p", { className: "muted" }, t(files.length ? "nothingHere" : "noFiles"))]));
     drawToolbar();
-    if (focused) list.querySelector(`[data-focus="${focused}"]`)?.focus({ preventScroll: true });
+    if (focused) view.querySelector(`[data-focus="${focused}"]`)?.focus({ preventScroll: true });
   }
 
   let scans = 0;

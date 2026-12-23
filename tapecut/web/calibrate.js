@@ -1,18 +1,51 @@
 import { api } from "./api.js";
-import { h, notify } from "./dom.js";
+import { clock, h, notify } from "./dom.js";
 import { t } from "./i18n.js";
 
-/** Replaces the player with a still frame on which the user boxes the date. */
+const STEP = 10; // seconds between two candidate pictures
+
+/** A screen of its own: pick a picture, box the date, copy it. Calls done(profile or null). */
 export function calibrator(tape, at, done) {
-  const image = h("img", { src: `/api/files/${tape.id}/frame?median=1&t=${at.toFixed(2)}`, alt: "" });
+  const duration = tape.info.duration;
+  const image = h("img", { alt: "" });
   // the frame is analysed at a fixed size: give it back the shape of the picture
   const aspect = tape.info.aspect || tape.info.width / tape.info.height;
   image.style.aspectRatio = aspect;
   const mark = h("div", { className: "selection", hidden: true });
+  const zoom = h("div", { className: "zoom", hidden: true });
+  const position = h("span", { className: "muted" });
   const date = h("input", { type: "date", required: true });
   const name = h("input", { type: "text", placeholder: t("profileName") });
+  const validate = h("button", { className: "primary wide", disabled: true }, t("validateDetect"));
+  const steps = [1, 2, 3].map((n) => h("li", {}, t(`calibrate${n}`)));
   let box = null;
   let anchor = null;
+
+  function step() {
+    const current = !box ? 1 : !date.value ? 2 : 3;
+    steps.forEach((node, i) => node.classList.toggle("current", i === current - 1));
+    validate.disabled = !box || !date.value;
+  }
+
+  function show(time) {
+    at = Math.min(Math.max(0, time), Math.max(0, duration - 1));
+    image.src = `/api/files/${tape.id}/frame?median=1&t=${at.toFixed(2)}`;
+    position.textContent = clock(at);
+    box = null;
+    mark.hidden = zoom.hidden = true;
+    step();
+  }
+
+  /** The boxed part, enlarged, so that the date can be copied without squinting. */
+  function enlarge() {
+    const [x, y, w, height] = box;
+    if (w < 0.01 || height < 0.01) return;
+    zoom.hidden = false;
+    zoom.style.aspectRatio = `${w * aspect} / ${height}`;
+    zoom.style.backgroundImage = `url("${image.getAttribute("src")}")`;
+    zoom.style.backgroundSize = `${100 / w}% ${100 / height}%`;
+    zoom.style.backgroundPosition = `${x / (1 - w) * 100}% ${y / (1 - height) * 100}%`;
+  }
 
   const point = (event) => {
     const r = image.getBoundingClientRect();
@@ -33,13 +66,17 @@ export function calibrator(tape, at, done) {
     });
     mark.hidden = false;
   });
-  image.addEventListener("pointerup", () => { anchor = null; });
+  image.addEventListener("pointerup", () => {
+    anchor = null;
+    if (box) enlarge();
+    step();
+  });
+  date.addEventListener("input", step);
 
   async function submit(event) {
     event.preventDefault();
     if (!box) return;
-    const button = event.submitter;
-    button.disabled = true;
+    validate.disabled = true;
     notify(t("reading"));
     try {
       const profile = await api("POST", "calibrate", { id: tape.id, t: at, box, date: date.value, name: name.value });
@@ -47,19 +84,28 @@ export function calibrator(tape, at, done) {
       done(profile);
     } catch (error) {
       notify(error.message);
-      button.disabled = false;
+      step();
     }
   }
 
   // as large as fits the column and the window, without distorting the picture
   const frame = h("div", { className: "stage" }, image, mark);
-  frame.style.maxWidth = `${48 * aspect}vh`;
+  frame.style.maxWidth = `${68 * aspect}vh`;
+  show(at);
 
-  return h("div", {},
-    h("p", {}, t("calibrateHelp")),
-    frame,
-    h("form", { className: "row", onsubmit: submit },
-      h("label", {}, `${t("dateShown")} `, date), name,
-      h("button", { className: "primary" }, t("validate")),
-      h("button", { type: "button", onclick: () => done(null) }, t("cancel"))));
+  return h("div", { className: "calibration" },
+    h("div", {}, frame,
+      h("div", { className: "row" },
+        h("button", { type: "button", onclick: () => show(at - STEP) }, t("previousPicture")),
+        h("button", { type: "button", onclick: () => show(at + STEP) }, t("nextPicture")),
+        position)),
+    h("form", { onsubmit: submit },
+      h("h1", {}, t("calibrateHeading")),
+      h("p", { className: "muted" }, t("calibrateHelp")),
+      h("ol", {}, steps),
+      zoom,
+      h("label", { className: "field-label" }, t("dateShown"), date),
+      h("label", { className: "field-label" }, t("profileName"), name),
+      validate,
+      h("button", { type: "button", className: "quiet wide", onclick: () => done(null) }, t("cancel"))));
 }

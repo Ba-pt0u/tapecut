@@ -21,11 +21,13 @@ from dataclasses import asdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import __version__, config, encode, frames, jobs, media, naming, profiles, project, proxy
+from . import __version__, config, encode, export, frames, jobs, media, naming, profiles, project, proxy
 
 WEB = Path(__file__).parent / "web"
 LOOPBACK = ("127.0.0.1", "localhost", "::1")
 GEOCODER = "https://nominatim.openstreetmap.org/search"
+# not left to the system table, which is incomplete or wrong on some Windows installations
+TYPES = {".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2"}
 MAX_BODY = 4 << 20
 MAX_STREAMS = 4      # live conversions at once
 AUTH_DELAY = 1.0     # seconds lost on a wrong password
@@ -243,7 +245,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(416, b"", "text/plain", {"Content-Range": f"bytes */{size}"})
             status, headers["Content-Range"] = 206, f"bytes {start}-{end}/{size}"
         headers["Content-Length"] = str(end - start + 1)
-        self._headers(status, mimetypes.guess_type(path.name)[0] or "application/octet-stream", headers)
+        kind = TYPES.get(path.suffix) or mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        self._headers(status, kind, headers)
         if self.command == "HEAD":
             return
         with open(path, "rb") as f:
@@ -259,7 +262,7 @@ def index(request):
     request.file(WEB / "index.html")
 
 
-@route("GET", r"/static/([a-z0-9_]+\.(?:js|css))")
+@route("GET", r"/static/([a-z0-9_-]+\.(?:js|css|svg|woff2))")
 def static(request, name):
     path = WEB / name
     if not path.is_file():
@@ -327,6 +330,20 @@ def get_file(request, tape_id):
     tape["exported"] = [project.exported(tape, s, settings) for s in tape["segments"]]
     del tape["reads"]
     return tape
+
+
+@route("GET", r"/api/files/(\w+)/plan")
+def plan(request, tape_id):
+    """What an export would write: one name per segment kept."""
+    tape = project.load(tape_id)
+    settings = config.load()
+    if not settings.output:
+        raise Error(400, "no output folder configured")
+    wanted = [s for s in tape["segments"] if not s.get("skip")]
+    return {"output": settings.output, "profile": settings.profile, "clips": [
+        {"name": str(export.target_path(project.source_of(tape), s, settings, i).relative_to(settings.output)),
+         "seconds": s["end"] - s["start"], "done": project.exported(tape, s, settings)}
+        for i, s in enumerate(wanted, 1)]}
 
 
 @route("PUT", r"/api/files/(\w+)/segments")

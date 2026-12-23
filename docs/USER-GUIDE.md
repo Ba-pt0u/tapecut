@@ -35,28 +35,30 @@ tapecut itself does not encrypt traffic.
 | Deinterlace | leave on Automatic |
 | Place lookup | off by default: when on, the text you type is sent to OpenStreetMap |
 
-On the first start, the **Tapes** page shows what to do. It lists your tapes with their
-state; tick several of them to detect or export them in one go. Detection of several tapes
+On the first start, choose the folder of your tapes and the output folder. The **Tapes**
+page then shows each tape as a film strip of its days, with its next step; tick several of them to detect or export them in one go. Detection of several tapes
 uses each tape's camcorder, or the one selected next to the buttons.
 
 ## 2. Calibrate the camcorder (once)
-1. Open a tape and pause where the date is clearly visible.
-2. **Calibrate camcorder**, draw a box around the date with a little margin.
-3. Type the date shown and **Validate**.
+1. Open a tape and go to a moment where the date is clearly visible.
+2. **Calibrate camcorder**: draw a box around the date with a little margin (**10 s earlier**
+   and **10 s later** change the picture).
+3. Type the date shown, then **Validate and detect dates**.
 
 The profile is reused for every tape recorded with the same camcorder and stamp position.
 A blinking stamp can be missed. If calibration fails, pick a moment with a calmer background or enlarge the box.
+The **Camcorder** menu calibrates another one, forgets one, or runs the detection again.
 
-## 3. Detect and check
-**Detect dates** reads the whole tape; this takes a while (the time remaining is shown), and
-resumes if you close tapecut.
-Each segment has a card with a picture. Then:
-- click the picture or the timeline to jump there;
-- drag a boundary on the timeline to move it (or select it and use the arrow keys, with
-  Shift for bigger steps);
-- correct a date (`YYYY`, `YYYY-MM` or `YYYY-MM-DD`), add a title and a place;
-- **Cut here** splits at the current position, **Merge with previous** joins two segments;
-- tick **Skip** for parts you do not want;
+## 3. Check
+Detection reads the whole tape; this takes a while (the time remaining is shown) and
+resumes if you close tapecut. Each day is a row beside the picture and a piece of the film
+strip below it. Then:
+- click a row or the strip to jump there;
+- drag a boundary on the strip to move it (or select it and use the arrow keys, with Shift
+  for bigger steps);
+- in the open row, add a title and a place, correct the date (`YYYY`, `YYYY-MM` or
+  `YYYY-MM-DD`), or tick **Skip** for a part you do not want;
+- **Cut here** splits at the current position, **Merge** joins a row with the one before;
 - **Undo** and **Redo** apply to what you changed since you opened the tape.
 
 | Key | Action |
@@ -73,10 +75,10 @@ Each segment has a card with a picture. Then:
 | clock probably unset | 1 January is often a camcorder whose clock was never set |
 
 ## 4. Export
-**Export** writes one file per segment. Running it again only makes the missing ones.
-After changing a date, title or place, **Apply edits to exports** updates the metadata and
-file names without encoding again. Changing start or end times needs a new export; the
-older file stays.
+**Export** lists the files about to be written, then writes one per segment. Running it
+again only makes the missing ones. After changing a date, title or place, **Apply edits to
+exports** (Camcorder menu) updates the metadata and file names without encoding again.
+Changing start or end times needs a new export; the older file stays.
 
 ## Playback
 Formats the browser cannot read (AVI, DV, MPEG-2...) are converted on the fly. **Make a lighter proxy** creates a seekable copy, stored with tapecut's data.

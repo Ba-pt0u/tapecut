@@ -2,7 +2,7 @@ import { api } from "./api.js";
 import { h, notify } from "./dom.js";
 import { setLanguage, t } from "./i18n.js";
 
-function pickFolder(start) {
+export function pickFolder(start) {
   return new Promise((resolve) => {
     const dialog = h("dialog", { onclose: () => { dialog.remove(); resolve(dialog.returnValue); } });
     async function show(path) {
@@ -29,6 +29,7 @@ function pickFolder(start) {
 }
 
 export async function settingsView(view, state) {
+  view.className = "panel settings";
   const settings = state.settings;
   const sources = h("div");
   const output = h("span");
