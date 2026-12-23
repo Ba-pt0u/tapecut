@@ -2,7 +2,7 @@ import { h } from "./dom.js";
 import { t } from "./i18n.js";
 
 const KEYS = [["Space", "play"], ["← →", "shortSeek"], ["Shift + ← →", "longSeek"], ["↑ ↓", "shortSegment"],
-  ["C", "cut"], ["Ctrl/⌘ + Z", "undo"], ["Ctrl/⌘ + Shift + Z", "redo"]];
+  ["N / P", "shortCuts"], ["C", "cut"], ["Ctrl/⌘ + Z", "undo"], ["Ctrl/⌘ + Shift + Z", "redo"]];
 
 /** Keys of the editor. `actions` returns false when a key should keep its usual meaning. */
 export function listen(actions) {
@@ -23,6 +23,8 @@ export function listen(actions) {
       action = () => actions.seekBy(step);
     } else if (key === "ArrowUp" || key === "ArrowDown") {
       action = () => actions.segment(key === "ArrowUp" ? -1 : 1);
+    } else if (key === "n" || key === "p") {
+      action = () => actions.suggestion(key === "p" ? -1 : 1);
     } else if (key === "c") {
       action = actions.cut;
     }

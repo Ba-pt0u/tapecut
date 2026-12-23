@@ -3,15 +3,10 @@ import { clock, h, notify } from "./dom.js";
 import { confirmExport } from "./exporting.js";
 import { t } from "./i18n.js";
 import { ACTIVE, jobRow, updateJobRows } from "./jobs.js";
+import { setTapes } from "./library.js";
 import { pickFolder } from "./settings.js";
+import { progressOf } from "./status.js";
 import { filmStrip } from "./strip.js";
-
-/** What the tape needs next. */
-function progressOf(file) {
-  if (!file.segments) return file.analysed ? "statusEmpty" : "statusNew";
-  if (!file.kept) return "statusSkipped";
-  return file.done === file.kept ? "statusExported" : "statusReview";
-}
 
 const FILTERS = {
   filterAll: () => true,
@@ -75,9 +70,9 @@ export async function filesView(view, state, header) {
       profiles.length ? camcorder : "", detect, exportButton),
     list));
 
-  const activeJob = (id) => jobs.findLast((j) => j.tape === id && ACTIVE.includes(j.status));
+  const activeJob = (id) => jobs.findLast((j) => j.tape === id && j.kind !== "cuts" && ACTIVE.includes(j.status));
   // a proxy being made does not prevent detecting or exporting
-  const working = (id) => jobs.some((j) => j.tape === id && j.kind !== "proxy" && ACTIVE.includes(j.status));
+  const working = (id) => jobs.some((j) => j.tape === id && !["proxy", "cuts"].includes(j.kind) && ACTIVE.includes(j.status));
   const chosen = () => files.filter((f) => selected.has(f.id) && !working(f.id));
   const eligible = {
     detect: () => (profiles.length && state.ocr ? chosen() : []),
@@ -179,6 +174,7 @@ export async function filesView(view, state, header) {
       const found = await api("POST", "scan");
       if (closed || mine !== scans) return; // a newer scan will answer
       files = found.files;
+      setTapes(files);
       draw();
     } finally {
       scanButton.disabled = false;

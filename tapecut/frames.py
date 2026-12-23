@@ -56,6 +56,24 @@ def scene_cuts(source, start: float, duration: float):
     return [start + float(t) for t in re.findall(r"pts_time:\s*([\d.]+)", run.stderr)]
 
 
+CUTS_CHUNK = 300.0  # seconds of tape per ffmpeg call: progress and cancellation between two
+
+
+def all_scene_cuts(source, duration: float, done=(0.0, ()), checkpoint=None, progress=None, cancelled=None):
+    """Every hard cut of the tape, resuming after `done` (position, cuts). None when stopped."""
+    start, found = done[0], list(done[1])
+    while start < duration:
+        if cancelled and cancelled():
+            return None
+        found += [round(t, 2) for t in scene_cuts(source, start, min(CUTS_CHUNK, duration - start))]
+        start += CUTS_CHUNK
+        if checkpoint:
+            checkpoint((start, found))
+        if progress:
+            progress(min(1.0, start / duration))
+    return found
+
+
 def thumbnail(source, at: float, info: dict, width: int = 160) -> bytes:
     """A small picture for the segment list, with the shape of the displayed picture."""
     aspect = info.get("aspect") or info["width"] / info["height"]

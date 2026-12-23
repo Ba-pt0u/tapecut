@@ -5,10 +5,10 @@ import time
 import traceback
 import uuid
 
-from . import config, detect, profiles, project, proxy
+from . import config, detect, frames, profiles, project, proxy
 
 SCHEMA = 1
-KINDS = ("detect", "export", "proxy")
+KINDS = ("detect", "export", "proxy", "cuts")
 KEEP = 50  # finished jobs remembered
 SETTLE = 5  # seconds of work before the time remaining is worth showing
 
@@ -85,7 +85,12 @@ class Queue:
             self.changed.notify_all()
 
     def _next(self):
-        return next((j for j in self.jobs if j["status"] == "queued"), None)
+        queued = [j for j in self.jobs if j["status"] == "queued"]
+        return min(queued, key=lambda j: j["kind"] == "cuts", default=None)
+
+    def _waiting(self) -> bool:
+        with self.changed:
+            return any(j["status"] == "queued" and j["kind"] != "cuts" for j in self.jobs)
 
     def _work(self):
         while True:
@@ -99,6 +104,8 @@ class Queue:
             try:
                 self.run(job)
                 status, error = ("cancelled" if job["id"] in self.cancelling else "done"), ""
+                if job["kind"] == "cuts" and status == "done" and "cuts" not in project.load(job["tape"]):
+                    status = "queued"  # it stepped aside
             except Exception as failure:
                 traceback.print_exc()
                 status, error = "failed", str(failure)[-500:]
@@ -127,6 +134,14 @@ class Queue:
         source = project.source_of(tape)
         if job["kind"] == "export":
             project.export_all(tape_id, settings, progress, cancelled, job["options"].get("plan"))
+        elif job["kind"] == "cuts":
+            # only a convenience: it steps aside as soon as anything else is asked for
+            found = frames.all_scene_cuts(
+                source, tape["info"]["duration"], tape.get("cut_scan", (0.0, [])),
+                lambda done: project.update(tape_id, cut_scan=done), progress,
+                lambda: cancelled() or self._waiting())
+            if found is not None:
+                project.update(tape_id, cuts=found, cut_scan=(0.0, []))
         elif job["kind"] == "proxy":
             proxy.build(tape_id, source, tape["info"], settings.proxy_height, settings.hardware,
                         progress, cancelled)
