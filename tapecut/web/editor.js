@@ -169,14 +169,14 @@ export async function editorView(view, state, id, header) {
   }
 
   function detect() {
-    const typed = tape.segments.some((s) => s.title || s.place);
     const profile = profiles.some((p) => p.id === chosen) ? chosen : profiles.at(-1)?.id;
-    if (!typed || confirm(t("overwrite"))) start("detect", { profile });
+    if (!tape.segments.length || confirm(t("overwrite"))) start("detect", { profile });
   }
 
   async function exportClips() {
     await saving;
-    if (await confirmExport(id)) start("export");
+    const [confirmed] = await confirmExport([id]);
+    if (confirmed) await start("export", { plan: confirmed.plan });
   }
 
   /** The one thing to do next, plus everything rarer behind the camcorder menu. */
@@ -184,9 +184,10 @@ export async function editorView(view, state, id, header) {
     const kept = tape.segments.filter((s) => !s.skip);
     let label;
     let action;
-    if (!profiles.length) [label, action] = [t("calibrate"), showCalibrator];
-    else if (!tape.segments.length) [label, action] = [t("detect"), detect];
-    else [label, action] = [t("exportCountAction", kept.length), exportClips];
+    // days cut by hand can be exported without any camcorder
+    if (tape.segments.length) [label, action] = [t("exportCountAction", kept.length), exportClips];
+    else if (!profiles.length) [label, action] = [t("calibrate"), showCalibrator];
+    else [label, action] = [t("detect"), detect];
     mainAction.textContent = label;
     mainAction.onclick = action;
     mainAction.disabled = busy() || (action === detect && !state.ocr)
@@ -259,6 +260,7 @@ export async function editorView(view, state, id, header) {
     player.close();
     workspace.hidden = header.actions.hidden = true; // one task on the screen
     calibration = calibrator(tape, at, (profile) => {
+      if (closed) return; // the answer came after the page was left
       calibration = null;
       focus.replaceChildren();
       workspace.hidden = header.actions.hidden = false;

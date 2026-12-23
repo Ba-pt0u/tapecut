@@ -76,6 +76,9 @@ class Api(unittest.TestCase):
         self.assertEqual(self.call("PUT", f"{base}/segments", {"segments": [], "revision": 7})[0], 409)
         status, planned = self.call("GET", f"{base}/plan")
         self.assertEqual((status, len(planned["clips"]), planned["clips"][0]["done"]), (200, 2, False))
+        self.assertEqual(len({c["name"] for c in planned["clips"]}), 2)
+        job = {"kind": "export", "id": base.rsplit("/", 1)[1], "plan": "outdated"}
+        self.assertEqual(self.call("POST", "/api/jobs", job)[0], 409)
         self.assertEqual(self.call("GET", f"{base}/thumb?t=99")[1][:2], b"\xff\xd8")
         status, part = self.call("GET", f"{base}/video", headers={"Range": "bytes=0-9"})
         self.assertEqual((status, len(part)), (206, 10))

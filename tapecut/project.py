@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import re
 import threading
 from pathlib import Path
@@ -111,9 +112,34 @@ def export_key(segment: dict, settings) -> str:
     return hashlib.sha256(json.dumps(what).encode()).hexdigest()[:16]
 
 
-def export_all(tape_id: str, settings, progress=None, cancelled=None) -> list:
+def plan_version(project: dict, settings) -> str:
+    """Changes whenever an export would no longer write what was shown to the user."""
+    what = [[s for s in project["segments"] if not s.get("skip")], settings.output, settings.profile,
+            settings.deinterlace, settings.name_template, settings.date_format]
+    return hashlib.sha256(json.dumps(what, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def plan(project: dict, settings) -> list:
+    """The file of each segment kept, as export_all would write or reuse it."""
+    source = source_of(project)
+    clips, taken = [], set()
+    for index, segment in enumerate((s for s in project["segments"] if not s.get("skip")), 1):
+        done = exported(project, segment, settings)
+        if done:
+            target = Path(project["exports"][export_key(segment, settings)])
+        else:
+            target = naming.unique(export.target_path(source, segment, settings, index), taken)
+        taken.add(target)
+        clips.append({"name": os.path.relpath(target, settings.output), "done": done,
+                      "seconds": segment["end"] - segment["start"]})
+    return clips
+
+
+def export_all(tape_id: str, settings, progress=None, cancelled=None, version=None) -> list:
     """Export every segment not skipped; already exported ones are kept (resume)."""
     project = load(tape_id)
+    if version and version != plan_version(project, settings):
+        raise ValueError("the tape or the settings changed after the export was confirmed: export again")
     source = source_of(project)
     wanted = [s for s in project["segments"] if not s.get("skip")]
     done = []

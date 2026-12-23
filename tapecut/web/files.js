@@ -1,5 +1,6 @@
 import { api } from "./api.js";
 import { clock, h, notify } from "./dom.js";
+import { confirmExport } from "./exporting.js";
 import { t } from "./i18n.js";
 import { ACTIVE, jobRow, updateJobRows } from "./jobs.js";
 import { pickFolder } from "./settings.js";
@@ -84,11 +85,11 @@ export async function filesView(view, state, header) {
   };
   const profileFor = (file) => (profiles.some((p) => p.id === file.profile) ? file.profile : camcorder.value);
 
-  async function queue(kind, tapes) {
+  async function queue(kind, requests) {
     try {
-      for (const file of tapes) {
-        await api("POST", "jobs", { kind, id: file.id, ...(kind === "detect" && { profile: profileFor(file) }) });
-        selected.delete(file.id); // so that trying again does not queue it twice
+      for (const request of requests) {
+        await api("POST", "jobs", { kind, ...request });
+        selected.delete(request.id); // so that trying again does not queue it twice
       }
     } finally { // show what was queued, even if a later request failed
       jobs = (await api("GET", "jobs")).jobs;
@@ -100,7 +101,8 @@ export async function filesView(view, state, header) {
   async function batch(kind) {
     const tapes = eligible[kind]();
     if (kind === "detect" && tapes.some((f) => f.segments) && !confirm(t("overwriteBatch"))) return;
-    await queue(kind, tapes);
+    await queue(kind, kind === "export" ? await confirmExport(tapes.map((f) => f.id))
+      : tapes.map((f) => ({ id: f.id, profile: profileFor(f) })));
   }
 
   /** The one next step of a tape. */
@@ -110,7 +112,7 @@ export async function filesView(view, state, header) {
     if (working(file.id)) return h("button", { onclick: open }, t("open"));
     if (status === "statusReview") return h("button", { className: "primary", onclick: open }, t("review"));
     if (status === "statusNew" && profiles.length && state.ocr) {
-      return h("button", { onclick: () => queue("detect", [file]) }, t("detect"));
+      return h("button", { onclick: () => queue("detect", [{ id: file.id, profile: profileFor(file) }]) }, t("detect"));
     }
     return h("button", { onclick: open }, t("open"));
   }

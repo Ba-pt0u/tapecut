@@ -17,6 +17,7 @@ export function calibrator(tape, at, done) {
   const date = h("input", { type: "date", required: true });
   const name = h("input", { type: "text", placeholder: t("profileName") });
   const validate = h("button", { className: "primary wide", disabled: true }, t("validateDetect"));
+  const cancel = h("button", { type: "button", className: "quiet wide", onclick: () => done(null) }, t("cancel"));
   const steps = [1, 2, 3].map((n) => h("li", {}, t(`calibrate${n}`)));
   let box = null;
   let anchor = null;
@@ -76,7 +77,8 @@ export function calibrator(tape, at, done) {
   async function submit(event) {
     event.preventDefault();
     if (!box) return;
-    validate.disabled = true;
+    // too late to cancel: the camcorder is saved as soon as the server has read the date
+    validate.disabled = cancel.disabled = true;
     notify(t("reading"));
     try {
       const profile = await api("POST", "calibrate", { id: tape.id, t: at, box, date: date.value, name: name.value });
@@ -84,6 +86,7 @@ export function calibrator(tape, at, done) {
       done(profile);
     } catch (error) {
       notify(error.message);
+      cancel.disabled = false;
       step();
     }
   }
@@ -107,5 +110,5 @@ export function calibrator(tape, at, done) {
       h("label", { className: "field-label" }, t("dateShown"), date),
       h("label", { className: "field-label" }, t("profileName"), name),
       validate,
-      h("button", { type: "button", className: "quiet wide", onclick: () => done(null) }, t("cancel"))));
+      cancel));
 }

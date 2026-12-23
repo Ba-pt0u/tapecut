@@ -4,11 +4,16 @@ import { t } from "./i18n.js";
 
 const CODECS = { compatible: "H.264", compact: "HEVC", maximum: "AV1" };
 
-/** Shows the clips about to be written and asks once. Resolves true to export. */
-export async function confirmExport(tapeId) {
-  const { output, profile, clips } = await api("GET", `files/${tapeId}/plan`);
+/**
+ * Shows the files about to be written and asks once. Resolves to what was accepted:
+ * one {id, plan} per tape with something to write, or nothing.
+ */
+export async function confirmExport(tapeIds) {
+  const plans = await Promise.all(tapeIds.map(async (id) => ({ id, ...await api("GET", `files/${id}/plan`) })));
+  const clips = plans.flatMap((p) => p.clips);
   const missing = clips.filter((c) => !c.done).length;
-  return new Promise((resolve) => {
+  const { output, profile } = plans[0];
+  const accepted = await new Promise((resolve) => {
     const dialog = h("dialog", { className: "export", onclose: () => {
       dialog.remove();
       resolve(dialog.returnValue === "export");
@@ -25,4 +30,5 @@ export async function confirmExport(tapeId) {
     document.body.append(dialog);
     dialog.showModal();
   });
+  return accepted ? plans.filter((p) => p.clips.some((c) => !c.done)).map((p) => ({ id: p.id, plan: p.version })) : [];
 }
