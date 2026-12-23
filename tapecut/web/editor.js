@@ -4,6 +4,7 @@ import { h, notify } from "./dom.js";
 import { confirmExport } from "./exporting.js";
 import { t } from "./i18n.js";
 import { ACTIVE, jobRow, updateJobRows } from "./jobs.js";
+import { updateTape } from "./library.js";
 import { createPlayer } from "./player.js";
 import { segmentCards } from "./segments.js";
 import { help, listen } from "./shortcuts.js";
@@ -109,6 +110,7 @@ export async function editorView(view, state, id, header) {
       const stored = await api("PUT", `files/${id}/segments`, { segments, revision: tape.revision ?? 0 });
       if (edit !== edits) return; // a newer edit is queued: its answer will be shown
       tape = stored;
+      updateTape(id);
       saved.textContent = t("saved");
       draw(keepCards);
     }).catch(async (error) => {
@@ -243,6 +245,7 @@ export async function editorView(view, state, id, header) {
           await saving;
           const { retagged } = await api("POST", `files/${id}/retag`);
           notify(t("retagged", retagged));
+          updateTape(id);
         } }, t("retag")) : ""));
   }
 
@@ -315,6 +318,7 @@ export async function editorView(view, state, id, header) {
       const finished = before.filter((b) => !jobs.some((j) => j.id === b.id && ACTIVE.includes(j.status)));
       if (finished.length) {
         await reload();
+        updateTape(id);
         if (finished.some((j) => j.kind === "proxy") && !calibration) showPlayer(player.time());
       }
       if (closed) return;
@@ -329,7 +333,7 @@ export async function editorView(view, state, id, header) {
   draw();
   poll();
   // once per tape, behind whatever else is running
-  if (!tape.cuts && !jobs.some((j) => j.kind === "cuts" && j.status === "failed")) start("cuts");
+  if (!tape.cuts) start("cuts"); // a failed search is tried again on the next visit
   const unlisten = listen({
     toggle: () => !calibration && player.toggle(),
     seekBy: (step) => (calibration ? false : player.seek(player.time() + step)),

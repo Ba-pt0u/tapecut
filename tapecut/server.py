@@ -333,6 +333,11 @@ def get_file(request, tape_id):
     return tape
 
 
+@route("GET", r"/api/files/(\w+)/summary")
+def summary(request, tape_id):
+    return project.summary(project.load(tape_id), config.load())
+
+
 @route("GET", r"/api/files/(\w+)/plan")
 def plan(request, tape_id):
     """What an export would write: one name per segment kept."""

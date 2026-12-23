@@ -41,6 +41,14 @@ export function setTapes(files) {
   draw();
 }
 
+/** One tape changed (edit, detection, export): show its new state. */
+export async function updateTape(id) {
+  if (!tapes) return;
+  const fresh = await api("GET", `files/${id}/summary`);
+  tapes = tapes.map((f) => (f.id === id ? fresh : f));
+  draw();
+}
+
 /** Called on each page: highlights the open tape, scans once if nothing did yet. */
 export async function showLibrary(id, settings) {
   const configured = settings.sources.length > 0 && !!settings.output;

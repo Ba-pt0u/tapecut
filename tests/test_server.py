@@ -9,7 +9,20 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from tapecut import media, server
+from tapecut import frames, media, server
+
+
+class Cuts(unittest.TestCase):
+    def test_finds_the_change_of_scene(self):
+        with tempfile.TemporaryDirectory() as folder:
+            tape = Path(folder) / "two.avi"
+            subprocess.run([media.tool("ffmpeg"), "-v", "error", "-f", "lavfi", "-i", "color=red:s=320x240:d=6",
+                            "-f", "lavfi", "-i", "testsrc=s=320x240:d=6", "-filter_complex", "concat=n=2",
+                            "-c:v", "mpeg4", str(tape)], check=True)
+            self.assertEqual([round(t) for t in frames.all_scene_cuts(tape, 12.0)], [6])
+            self.assertIsNone(frames.all_scene_cuts(tape, 12.0, cancelled=lambda: True))
+            with self.assertRaises(RuntimeError):
+                frames.all_scene_cuts(Path(folder) / "missing.avi", 12.0)
 
 
 class Api(unittest.TestCase):

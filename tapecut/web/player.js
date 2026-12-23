@@ -19,6 +19,7 @@ export function createPlayer(tape, onTime) {
   let wanted = null;
   let loading = false;
   let scrubbing = false;
+  let resume = false; // was playing when the dragging started
 
   function load() {
     if (loading || wanted === null) return;
@@ -52,6 +53,7 @@ export function createPlayer(tape, onTime) {
   const clamp = (target) => Math.min(Math.max(0, target), duration);
   /** Look at a moment without moving the video: cheap, for dragging. */
   function preview(target) {
+    if (!scrubbing) resume = !video.paused;
     scrubbing = true;
     video.pause();
     const at = clamp(target);
@@ -60,11 +62,12 @@ export function createPlayer(tape, onTime) {
   }
   function seek(target) {
     const at = clamp(target);
+    const playing = scrubbing ? resume : !video.paused;
     scrubbing = false;
     if (!live) {
       video.currentTime = at;
+      if (playing) video.play().catch(() => {});
     } else {
-      const playing = !video.paused;
       offset = at;
       show(at);
       video.src = `${base}/stream?t=${at.toFixed(2)}`;

@@ -2,6 +2,7 @@
 
 import re
 import subprocess
+import tempfile
 from collections import deque
 
 from .media import popen as media_popen, run as media_run, tool
@@ -45,18 +46,31 @@ def medians(source, info, start: float = 0.0, duration: float | None = None, are
             process.kill()
 
 
-def scene_cuts(source, start: float, duration: float):
-    """Times of hard cuts inside [start, start + duration]."""
+def scene_cuts(source, start: float, duration: float, check: bool = False, stop=None):
+    """Times of hard cuts inside [start, start + duration]. None when `stop()` interrupted it."""
     start = max(0.0, start)
-    run = media_run(
-        [tool("ffmpeg"), "-v", "info", "-nostdin", "-ss", f"{start:.3f}", "-t", f"{duration:.3f}",
-         "-i", str(source), "-map", "0:v:0", "-vf", "scale=160:120,select='gt(scene,0.3)',showinfo",
-         "-f", "null", "-"],
-        capture_output=True, text=True, errors="replace")
-    return [start + float(t) for t in re.findall(r"pts_time:\s*([\d.]+)", run.stderr)]
+    cmd = [tool("ffmpeg"), "-v", "info", "-nostdin", "-protocol_whitelist", "file",
+           "-ss", f"{start:.3f}", "-t", f"{duration:.3f}", "-i", str(source), "-map", "0:v:0",
+           "-vf", "scale=160:120,select='gt(scene,0.3)',showinfo", "-f", "null", "-"]
+    with tempfile.TemporaryFile("w+", errors="replace") as log:
+        with media_popen(cmd, stdout=subprocess.DEVNULL, stderr=log) as process:
+            while process.poll() is None:
+                if stop and stop():
+                    process.kill()
+                    return None
+                try:
+                    process.wait(0.2)
+                except subprocess.TimeoutExpired:
+                    pass
+        log.seek(0)
+        text = log.read()
+    if check and process.returncode:
+        raise RuntimeError(text.strip()[-500:] or "ffmpeg failed while looking for cuts")
+    return [start + float(t) for t in re.findall(r"pts_time:\s*([\d.]+)", text)]
 
 
-CUTS_CHUNK = 300.0  # seconds of tape per ffmpeg call: progress and cancellation between two
+CUTS_CHUNK = 300.0  # seconds of tape per ffmpeg call: progress and a checkpoint between two
+CUTS_GAP, CUTS_MAX = 2.0, 2000  # a noisy tape must not bury the timeline under marks
 
 
 def all_scene_cuts(source, duration: float, done=(0.0, ()), checkpoint=None, progress=None, cancelled=None):
@@ -65,7 +79,12 @@ def all_scene_cuts(source, duration: float, done=(0.0, ()), checkpoint=None, pro
     while start < duration:
         if cancelled and cancelled():
             return None
-        found += [round(t, 2) for t in scene_cuts(source, start, min(CUTS_CHUNK, duration - start))]
+        cuts = scene_cuts(source, start, min(CUTS_CHUNK, duration - start), check=True, stop=cancelled)
+        if cuts is None:
+            return None
+        for at in cuts:
+            if len(found) < CUTS_MAX and (not found or at - found[-1] >= CUTS_GAP):
+                found.append(round(at, 2))
         start += CUTS_CHUNK
         if checkpoint:
             checkpoint((start, found))
@@ -79,8 +98,8 @@ def thumbnail(source, at: float, info: dict, width: int = 160) -> bytes:
     aspect = info.get("aspect") or info["width"] / info["height"]
     height = round(width / min(4.0, max(0.25, aspect)) / 2) * 2
     return _still(
-        [tool("ffmpeg"), "-v", "error", "-nostdin", "-ss", f"{max(0.0, at):.3f}", "-i", str(source),
-         "-frames:v", "1", "-vf", f"scale={width}:{height}", "-f", "image2", "-c:v", "mjpeg", "-q:v", "5", "-"], at)
+        [tool("ffmpeg"), "-v", "error", "-nostdin", "-protocol_whitelist", "file", "-ss", f"{max(0.0, at):.3f}",
+         "-i", str(source), "-frames:v", "1", "-vf", f"scale={width}:{height}", "-f", "image2", "-c:v", "mjpeg", "-q:v", "5", "-"], at)
 
 
 def _still(cmd, at: float) -> bytes:
