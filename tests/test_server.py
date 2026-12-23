@@ -9,7 +9,20 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from tapecut import media, server
+from tapecut import frames, media, server
+
+
+class Cuts(unittest.TestCase):
+    def test_finds_the_change_of_scene(self):
+        with tempfile.TemporaryDirectory() as folder:
+            tape = Path(folder) / "two.avi"
+            subprocess.run([media.tool("ffmpeg"), "-v", "error", "-f", "lavfi", "-i", "color=red:s=320x240:d=6",
+                            "-f", "lavfi", "-i", "testsrc=s=320x240:d=6", "-filter_complex", "concat=n=2",
+                            "-c:v", "mpeg4", str(tape)], check=True)
+            self.assertEqual([round(t) for t in frames.all_scene_cuts(tape, 12.0)], [6])
+            self.assertIsNone(frames.all_scene_cuts(tape, 12.0, cancelled=lambda: True))
+            with self.assertRaises(RuntimeError):
+                frames.all_scene_cuts(Path(folder) / "missing.avi", 12.0)
 
 
 class Api(unittest.TestCase):
@@ -76,6 +89,13 @@ class Api(unittest.TestCase):
         self.assertEqual(self.call("PUT", f"{base}/segments", {"segments": [], "revision": 7})[0], 409)
         status, planned = self.call("GET", f"{base}/plan")
         self.assertEqual((status, len(planned["clips"]), planned["clips"][0]["done"]), (200, 2, False))
+        self.assertEqual(self.call("POST", "/api/jobs", {"kind": "cuts", "id": tape_id})[0], 200)
+        for _ in range(200):
+            found = self.call("GET", base)[1].get("cuts")
+            if found is not None:
+                break
+            time.sleep(0.1)
+        self.assertIsInstance(found, list)
         self.assertEqual(len({c["name"] for c in planned["clips"]}), 2)
         job = {"kind": "export", "id": base.rsplit("/", 1)[1], "plan": "outdated"}
         self.assertEqual(self.call("POST", "/api/jobs", job)[0], 409)
@@ -86,7 +106,7 @@ class Api(unittest.TestCase):
 
         self.call("POST", "/api/jobs", {"kind": "export", "id": tape_id})
         for _ in range(600):
-            job = self.call("GET", "/api/jobs")[1]["jobs"][0]
+            job = next(j for j in self.call("GET", "/api/jobs")[1]["jobs"] if j["kind"] == "export")
             if job["status"] not in ("queued", "running"):
                 break
             time.sleep(0.1)

@@ -9,6 +9,7 @@
 </head>
 <body>
   <header>
+    <button id="menu" class="quiet" aria-controls="library" hidden>☰</button>
     <a class="brand" href="#files"><img src="/static/logo.svg" alt="" width="32" height="32">tapecut</a>
     <span id="crumb"></span>
     <span class="grow"></span>
@@ -17,7 +18,10 @@
     <button id="quit" class="quiet" data-t="quit" hidden></button>
   </header>
   <p id="notice" role="status" hidden></p>
-  <main id="view"></main>
+  <div class="shell">
+    <nav id="library" hidden></nav>
+    <main id="view"></main>
+  </div>
   <script type="module" src="/static/app.js"></script>
 </body>
 </html>

@@ -14,6 +14,33 @@ export function createPlayer(tape, onTime) {
   const video = h("video", { preload: "metadata", playsInline: true });
   let offset = 0;
 
+  // the picture shown while the video cannot: dragging the timeline, or a conversion restarting
+  const still = h("img", { className: "still", alt: "", hidden: true });
+  let wanted = null;
+  let loading = false;
+  let scrubbing = false;
+  let resume = false; // was playing when the dragging started
+
+  function load() {
+    if (loading || wanted === null) return;
+    loading = true;
+    still.src = `${base}/thumb?w=640&t=${wanted.toFixed(1)}`;
+    wanted = null;
+  }
+  // one picture at a time: the newest position wins
+  still.addEventListener("load", () => {
+    loading = false;
+    if (scrubbing || video.readyState < 2) still.hidden = false;
+    load();
+  });
+  still.addEventListener("error", () => { loading = false; load(); });
+
+  function show(at) {
+    wanted = at;
+    load();
+  }
+  const uncover = () => { if (!scrubbing) still.hidden = true; };
+
   const time = () => offset + video.currentTime;
   const toggle = () => (video.paused ? video.play().catch(() => {}) : video.pause());
   const position = h("span", { className: "clock" });
@@ -23,23 +50,40 @@ export function createPlayer(tape, onTime) {
     position.textContent = `${clock(at)} / ${clock(duration)}`;
     onTime(at);
   }
+  const clamp = (target) => Math.min(Math.max(0, target), duration);
+  /** Look at a moment without moving the video: cheap, for dragging. */
+  function preview(target) {
+    if (!scrubbing) resume = !video.paused;
+    scrubbing = true;
+    video.pause();
+    const at = clamp(target);
+    show(at);
+    report(at);
+  }
   function seek(target) {
-    const at = Math.min(Math.max(0, target), duration);
+    const at = clamp(target);
+    const playing = scrubbing ? resume : !video.paused;
+    scrubbing = false;
     if (!live) {
       video.currentTime = at;
+      if (playing) video.play().catch(() => {});
     } else {
-      const playing = !video.paused;
       offset = at;
+      show(at);
       video.src = `${base}/stream?t=${at.toFixed(2)}`;
       if (playing) video.play().catch(() => {});
     }
     report(at);
   }
 
+  video.addEventListener("seeked", uncover);
+  video.addEventListener("loadeddata", uncover);
+  video.addEventListener("playing", uncover);
+  still.addEventListener("click", () => { scrubbing = false; toggle(); });
   video.addEventListener("click", toggle);
   video.addEventListener("play", () => { play.textContent = "❚❚"; });
   video.addEventListener("pause", () => { play.textContent = "▶"; });
-  video.addEventListener("timeupdate", () => report(time()));
+  video.addEventListener("timeupdate", () => { if (!scrubbing) report(time()); });
   video.src = live ? `${base}/stream?t=0` : source;
 
   const button = (label, text, onclick) => h("button", { title: t(label), "aria-label": t(label), onclick }, text);
@@ -55,11 +99,16 @@ export function createPlayer(tape, onTime) {
       if (document.fullscreenElement) document.exitFullscreen();
       else node.requestFullscreen?.();
     }));
-  const node = h("div", { className: "player" }, h("div", { className: "stage" }, video), controls);
+  // the stage keeps the shape of the picture: nothing moves while the video loads
+  const aspect = tape.info.aspect || tape.info.width / tape.info.height;
+  const stage = h("div", { className: "stage" }, video, still);
+  stage.style.aspectRatio = aspect;
+  stage.style.maxWidth = `${58 * aspect}vh`;
+  const node = h("div", { className: "player" }, stage, controls);
   report(0);
 
   return {
-    node, video, live, time, seek, toggle,
+    node, video, live, time, seek, preview, toggle,
     close() {
       video.pause();
       video.removeAttribute("src");

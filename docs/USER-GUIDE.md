@@ -35,7 +35,7 @@ tapecut itself does not encrypt traffic.
 | Deinterlace | leave on Automatic |
 | Place lookup | off by default: when on, the text you type is sent to OpenStreetMap |
 
-On the first start, choose the folder of your tapes and the output folder. The **Tapes**
+The tape list on the left (☰ to fold it) switches tapes. On the first start, choose the folder of your tapes and the output folder. The **Tapes**
 page then shows each tape as a film strip of its days, with its next step; tick several of them to detect or export them in one go. Detection of several tapes
 uses each tape's camcorder, or the one selected next to the buttons.
 
@@ -58,6 +58,9 @@ strip below it. Then:
   for bigger steps);
 - in the open row, add a title and a place, correct the date (`YYYY`, `YYYY-MM` or
   `YYYY-MM-DD`), or tick **Skip** for a part you do not want;
+- orange marks on the strip are **suggested cuts** (the picture changes there): jump with
+  **N** / **P**, then cut, or **Cut at all of them**; they are looked up the first time you open a tape;
+- hover the strip to see the picture at that moment; drag or use the wheel to move through the tape;
 - **Cut here** splits at the current position, **Merge** joins a row with the one before;
 - **Undo** and **Redo** apply to what you changed since you opened the tape.
 
@@ -66,6 +69,7 @@ strip below it. Then:
 | Space | play or pause |
 | ← → (with Shift) | move 5 s (30 s) |
 | ↑ ↓ | previous or next segment |
+| N / P | next or previous suggested cut |
 | C | cut here |
 | Ctrl/⌘ Z, Ctrl/⌘ Shift Z | undo, redo |
 

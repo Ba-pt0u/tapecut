@@ -333,6 +333,11 @@ def get_file(request, tape_id):
     return tape
 
 
+@route("GET", r"/api/files/(\w+)/summary")
+def summary(request, tape_id):
+    return project.summary(project.load(tape_id), config.load())
+
+
 @route("GET", r"/api/files/(\w+)/plan")
 def plan(request, tape_id):
     """What an export would write: one name per segment kept."""
@@ -376,8 +381,9 @@ def frame(request, tape_id):
 def thumb(request, tape_id):
     tape = project.load(tape_id)
     at = min(float(request.query.get("t", 0)), max(0.0, tape["info"]["duration"] - 0.5))
+    width = min(720, max(80, int(request.query.get("w", 160))))
     with THUMBNAILS:  # a page asks for many at once, each one is an ffmpeg process
-        data = frames.thumbnail(project.source_of(tape), at, tape["info"])
+        data = frames.thumbnail(project.source_of(tape), at, tape["info"], width)
     request._send(200, data, "image/jpeg", {"Cache-Control": "private, max-age=86400"})
 
 

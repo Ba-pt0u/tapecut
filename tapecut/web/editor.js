@@ -4,6 +4,7 @@ import { h, notify } from "./dom.js";
 import { confirmExport } from "./exporting.js";
 import { t } from "./i18n.js";
 import { ACTIVE, jobRow, updateJobRows } from "./jobs.js";
+import { updateTape } from "./library.js";
 import { createPlayer } from "./player.js";
 import { segmentCards } from "./segments.js";
 import { help, listen } from "./shortcuts.js";
@@ -29,10 +30,12 @@ export async function editorView(view, state, id, header) {
   const stage = h("div");
   const timeline = createTimeline(id, tape.info.duration, {
     seek: (at) => player.seek(at),
+    preview: (at) => player.preview(at),
     move: (i, at) => save(tape.segments.toSpliced(i - 1, 2,
       { ...tape.segments[i - 1], end: at }, { ...tape.segments[i], start: at })),
   });
   const cutButton = h("button", { onclick: () => cut() }, `✂ ${t("cut")}`);
+  const suggestions = h("div", { className: "row suggestions" });
   const saved = h("span", { className: "muted saved" });
   const undoButton = h("button", { className: "quiet", onclick: () => undo() }, `↶ ${t("undo")}`);
   const redoButton = h("button", { className: "quiet", onclick: () => redo() }, `↷ ${t("redo")}`);
@@ -43,7 +46,7 @@ export async function editorView(view, state, id, header) {
   const heading = h("h2");
   const list = h("div", { className: "segments" });
   const workspace = h("div", { className: "editor" },
-    h("section", { className: "viewer" }, stage, h("div", { className: "row" }, cutButton), help()),
+    h("section", { className: "viewer" }, stage, h("div", { className: "row" }, cutButton, suggestions), help()),
     h("aside", {}, heading, list),
     h("footer", {}, timeline.node));
   const focus = h("div"); // the calibration screen, instead of the workspace
@@ -54,14 +57,13 @@ export async function editorView(view, state, id, header) {
     if (event.target.tagName === "BUTTON") menu.open = false;
   });
 
-  const busy = () => jobs.some((j) => j.kind !== "proxy" && ACTIVE.includes(j.status));
+  const busy = () => jobs.some((j) => !["proxy", "cuts"].includes(j.kind) && ACTIVE.includes(j.status));
 
   function onTime(time) {
     timeline.at(time);
     const cards = [...list.querySelectorAll(".segment")];
     const now = cards.findIndex((c) => time >= +c.dataset.start && time < +c.dataset.end);
-    // the open form follows the picture, unless someone is working in the list
-    if (now >= 0 && !list.contains(document.activeElement)) selected = now;
+    // only a click opens a row: the list must not move under the pointer
     cards.forEach((card, i) => {
       card.classList.toggle("current", i === now);
       card.classList.toggle("selected", i === selected);
@@ -108,6 +110,7 @@ export async function editorView(view, state, id, header) {
       const stored = await api("PUT", `files/${id}/segments`, { segments, revision: tape.revision ?? 0 });
       if (edit !== edits) return; // a newer edit is queued: its answer will be shown
       tape = stored;
+      updateTape(id);
       saved.textContent = t("saved");
       draw(keepCards);
     }).catch(async (error) => {
@@ -157,10 +160,41 @@ export async function editorView(view, state, id, header) {
   function cut() {
     if (busy()) return;
     const at = Math.round(player.time() * 100) / 100;
-    const segments = tape.segments.length ? tape.segments
-      : [{ start: 0, end: tape.info.duration, date: "", title: "", place: "", flags: [] }];
+    const segments = wholeTape();
     const i = segments.findIndex((s) => at > s.start + 0.5 && at < s.end - 0.5);
     if (i >= 0) save(segments.toSpliced(i, 1, { ...segments[i], end: at }, { ...segments[i], start: at }));
+  }
+
+  const wholeTape = () => (tape.segments.length ? tape.segments
+    : [{ start: 0, end: tape.info.duration, date: "", title: "", place: "", flags: [] }]);
+
+  /** Go to the previous (-1) or next (+1) suggested cut. */
+  function jumpCut(direction) {
+    const now = player.time();
+    const cuts = tape.cuts ?? [];
+    const at = direction > 0 ? cuts.find((c) => c > now + 0.6) : cuts.findLast((c) => c < now - 0.6);
+    if (at !== undefined) player.seek(at);
+  }
+
+  /** Split at every suggestion that leaves at least 30 s on both sides. */
+  function cutAll() {
+    let segments = wholeTape();
+    for (const at of tape.cuts) {
+      const i = segments.findIndex((s) => at >= s.start + 30 && at <= s.end - 30);
+      if (i >= 0) segments = segments.toSpliced(i, 1, { ...segments[i], end: at }, { ...segments[i], start: at });
+    }
+    const added = segments.length - wholeTape().length;
+    if (added && confirm(t("cutAllConfirm", added))) save(segments);
+  }
+
+  function drawSuggestions() {
+    const cuts = tape.cuts ?? [];
+    timeline.suggest(cuts);
+    suggestions.replaceChildren(...(cuts.length ? [
+      h("button", { onclick: () => jumpCut(-1) }, t("previousCut")),
+      h("button", { onclick: () => jumpCut(1) }, t("nextCut")),
+      h("button", { disabled: busy(), onclick: cutAll }, t("cutAll")),
+      h("span", { className: "muted" }, t("cutCount", cuts.length))] : []));
   }
 
   function merge(i) {
@@ -211,6 +245,7 @@ export async function editorView(view, state, id, header) {
           await saving;
           const { retagged } = await api("POST", `files/${id}/retag`);
           notify(t("retagged", retagged));
+          updateTape(id);
         } }, t("retag")) : ""));
   }
 
@@ -232,6 +267,7 @@ export async function editorView(view, state, id, header) {
     undoButton.disabled = busy() || !past.length;
     redoButton.disabled = busy() || !future.length;
     timeline.draw(tape.segments, busy());
+    drawSuggestions();
     cutButton.disabled = busy();
     heading.textContent = t("segmentCount", tape.segments.length);
     status.replaceChildren(busy() ? h("p", { className: "muted" }, t("working")) : "",
@@ -282,11 +318,12 @@ export async function editorView(view, state, id, header) {
       const finished = before.filter((b) => !jobs.some((j) => j.id === b.id && ACTIVE.includes(j.status)));
       if (finished.length) {
         await reload();
+        updateTape(id);
         if (finished.some((j) => j.kind === "proxy") && !calibration) showPlayer(player.time());
       }
       if (closed) return;
       // redraw rows only when something ended, so that typing is not interrupted
-      if (finished.length) draw();
+      if (finished.length) draw(finished.every((j) => j.kind === "cuts")); // leave the fields alone
       else updateJobRows(status, jobs);
       poll();
     }, 1000);
@@ -295,11 +332,14 @@ export async function editorView(view, state, id, header) {
   showPlayer();
   draw();
   poll();
+  // once per tape, behind whatever else is running
+  if (!tape.cuts) start("cuts"); // a failed search is tried again on the next visit
   const unlisten = listen({
     toggle: () => !calibration && player.toggle(),
     seekBy: (step) => (calibration ? false : player.seek(player.time() + step)),
     segment: (direction) => (calibration || !tape.segments.length ? false : jump(direction)),
     cut: () => (calibration ? false : cut()),
+    suggestion: (direction) => (calibration || !tape.cuts?.length ? false : jumpCut(direction)),
     undo: () => (calibration ? false : undo()),
     redo: () => (calibration ? false : redo()),
   });

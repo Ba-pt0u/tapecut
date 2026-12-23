@@ -3,6 +3,7 @@ import { notify } from "./dom.js";
 import { editorView } from "./editor.js";
 import { filesView } from "./files.js";
 import { setLanguage, t } from "./i18n.js";
+import { showLibrary } from "./library.js";
 import { settingsView } from "./settings.js";
 
 const view = document.getElementById("view");
@@ -35,6 +36,7 @@ async function route() {
     document.getElementById("actions").replaceChildren(header.actions);
     // the editor is a viewing room: dark whatever the system says
     document.documentElement.classList.toggle("room", page === "tape");
+    showLibrary(page === "tape" ? id : "", state.settings).catch((error) => notify(error.message));
     let close;
     if (page === "settings") await settingsView(box, state);
     else if (page === "tape") close = await editorView(box, state, id, header);
