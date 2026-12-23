@@ -25,15 +25,33 @@ const preferred = () => open(!narrow.matches && localStorage.getItem(KEY) !== "c
 narrow.addEventListener("change", preferred);
 preferred();
 
+/** The file name, with as many parent folders as it takes to tell namesakes apart. */
+function labels(files) {
+  const namesakes = new Map();
+  for (const file of files) {
+    if (!namesakes.has(file.name)) namesakes.set(file.name, []);
+    namesakes.get(file.name).push(file);
+  }
+  const out = new Map();
+  for (const group of namesakes.values()) {
+    const paths = group.map((f) => f.source.split(/[\\/]/).filter(Boolean));
+    group.forEach((file, i) => {
+      let depth = 1;
+      const tail = (path) => path.slice(-depth).join(" / ");
+      while (depth < paths[i].length && paths.some((other, j) => j !== i && tail(other) === tail(paths[i]))) depth += 1;
+      out.set(file, tail(paths[i]));
+    });
+  }
+  return out;
+}
+
 function draw() {
   const found = (tapes ?? []).filter((f) => f.id);
-  // tapes with the same file name are told apart by their folder
-  const twice = (name) => found.filter((f) => f.name === name).length > 1;
-  const folder = (file) => file.source.split(/[\\/]/).at(-2);
+  const name = labels(found);
   panel.replaceChildren(h("h2", {}, t("files")), ...found
     .toSorted((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })).map((file) => {
     const link = h("a", { href: `#tape/${file.id}`, onclick: () => narrow.matches && open(false) },
-      h("strong", {}, twice(file.name) ? `${folder(file)} / ${file.name}` : file.name),
+      h("strong", {}, name.get(file)),
       h("span", { className: "muted" }, t(progressOf(file))));
     if (file.id === current) link.setAttribute("aria-current", "page");
     return link;

@@ -20,7 +20,8 @@ export function segmentCards(tape, { locked, geocoding, select, change, merge })
       h("span", { className: "flags" }, (segment.flags ?? []).filter((f) => f !== "undated")
         .map((f) => h("span", { className: "flag" }, t(f)))),
       h("span", { className: "muted times" }, `${clock(segment.start)} – ${clock(segment.end)}`),
-      tape.exported?.[i] ? h("span", { className: "done", title: t("exportedOne"), "aria-label": t("exportedOne") }, "✓")
+      tape.exported?.[i] ? h("span", { className: "done", title: t("exportedOne") },
+        h("span", { "aria-hidden": "true" }, "✓"), h("span", { className: "sr" }, t("exportedOne")))
         : h("span", {}));
 
     const found = h("div", { className: "places" });
