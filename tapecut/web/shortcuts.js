@@ -35,6 +35,6 @@ export function listen(actions) {
 }
 
 export function help() {
-  return h("details", { className: "shortcuts muted" }, h("summary", {}, t("shortcuts")),
-    h("dl", {}, KEYS.map(([keys, label]) => [h("dt", {}, h("kbd", {}, keys)), h("dd", {}, t(label))])));
+  return h("details", { className: "shortcuts menu" }, h("summary", { className: "btn", title: t("shortcuts"), "aria-label": t("shortcuts") }, "⌨"),
+    h("dl", {}, KEYS.flatMap(([keys, label]) => [h("dt", {}, h("kbd", {}, keys)), h("dd", {}, t(label))])));
 }

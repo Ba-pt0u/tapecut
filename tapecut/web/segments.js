@@ -15,10 +15,14 @@ export function segmentCards(tape, { locked, geocoding, select, change, merge })
     const title = h("strong", {}, segment.title || t("untitled"));
     const summary = h("button", { className: "summary", "data-focus": `row-${i}`, onclick: () => select(i) },
       h("img", { src: thumbUrl(tape.id, segment), alt: "", loading: "lazy" }),
-      h("span", {}, stamp, title,
-        h("span", { className: "muted times" }, `${clock(segment.start)} – ${clock(segment.end)}`),
-        tape.exported?.[i] ? h("span", { className: "done" }, `✓ ${t("exportedOne")}`) : "",
-        (segment.flags ?? []).map((f) => h("span", { className: "flag" }, t(f)))));
+      stamp, title,
+      // "undated" is already what the stamp says
+      h("span", { className: "flags" }, (segment.flags ?? []).filter((f) => f !== "undated")
+        .map((f) => h("span", { className: "flag" }, t(f)))),
+      h("span", { className: "muted times" }, `${clock(segment.start)} – ${clock(segment.end)}`),
+      tape.exported?.[i] ? h("span", { className: "done", title: t("exportedOne") },
+        h("span", { "aria-hidden": "true" }, "✓"), h("span", { className: "sr" }, t("exportedOne")))
+        : h("span", {}));
 
     const found = h("div", { className: "places" });
     // suggestions belong to the text that was searched
@@ -36,13 +40,13 @@ export function segmentCards(tape, { locked, geocoding, select, change, merge })
       h("div", { className: "details" },
         labelled("title", field("title")),
         labelled("place", h("span", { className: "line" }, place, search)),
-        found,
         h("div", { className: "line" },
           labelled("date", field("date", { placeholder: "YYYY-MM-DD", size: 11, className: "date" })),
           i > 0 && h("button", { disabled: locked, title: t("merge"), onclick: () => merge(i) }, t("mergeShort")),
           h("label", { className: "toggle" }, h("input", { type: "checkbox", checked: !!segment.skip,
             disabled: locked, "data-focus": `skip-${i}`,
-            onchange: (e) => change(i, { skip: e.target.checked }) }), ` ${t("skip")}`))));
+            onchange: (e) => change(i, { skip: e.target.checked }) }), ` ${t("skip")}`)),
+        found));
     card.classList.toggle("skipped", !!segment.skip);
     return card;
   });
