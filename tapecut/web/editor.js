@@ -1,16 +1,17 @@
 import { api } from "./api.js";
 import { calibrator } from "./calibrate.js";
 import { h, notify } from "./dom.js";
+import { confirmExport } from "./exporting.js";
 import { t } from "./i18n.js";
 import { ACTIVE, jobRow, updateJobRows } from "./jobs.js";
 import { createPlayer } from "./player.js";
 import { segmentCards } from "./segments.js";
 import { help, listen } from "./shortcuts.js";
-import { colourOf, createTimeline } from "./timeline.js";
+import { createTimeline } from "./timeline.js";
 
 const HISTORY = 100; // edits that can be undone
 
-export async function editorView(view, state, id) {
+export async function editorView(view, state, id, header) {
   let tape = await api("GET", `files/${id}`);
   let profiles = state.profiles;
   let jobs = state.jobs.filter((j) => j.tape === id);
@@ -22,33 +23,55 @@ export async function editorView(view, state, id) {
   let chosen = tape.profile;
   let past = [];
   let future = [];
-  let calibrating = false;
+  let calibration = null;
+  let selected = 0;
 
   const stage = h("div");
-  const timeline = createTimeline(tape.info.duration, {
+  const timeline = createTimeline(id, tape.info.duration, {
     seek: (at) => player.seek(at),
     move: (i, at) => save(tape.segments.toSpliced(i - 1, 2,
       { ...tape.segments[i - 1], end: at }, { ...tape.segments[i], start: at })),
   });
   const cutButton = h("button", { onclick: () => cut() }, `✂ ${t("cut")}`);
-  const undoButton = h("button", { onclick: () => undo() }, `↶ ${t("undo")}`);
-  const redoButton = h("button", { onclick: () => redo() }, `↷ ${t("redo")}`);
-  const steps = h("div", { className: "steps" });
+  const saved = h("span", { className: "muted saved" });
+  const undoButton = h("button", { className: "quiet", onclick: () => undo() }, `↶ ${t("undo")}`);
+  const redoButton = h("button", { className: "quiet", onclick: () => redo() }, `↷ ${t("redo")}`);
+  const mainAction = h("button", { className: "primary" });
+  const menu = h("details", { className: "menu" });
   const hint = h("p", { className: "hint" });
-  const status = h("div");
+  const status = h("div", { className: "status" });
+  const heading = h("h2");
   const list = h("div", { className: "segments" });
-  view.append(h("h2", {}, tape.name), steps, hint, status,
-    h("div", { className: "editor" },
-      h("div", { className: "viewer" }, stage, timeline.node, h("div", { className: "row" }, cutButton, undoButton, redoButton), help()),
-      list));
+  const workspace = h("div", { className: "editor" },
+    h("section", { className: "viewer" }, stage, h("div", { className: "row" }, cutButton), help()),
+    h("aside", {}, heading, list),
+    h("footer", {}, timeline.node));
+  const focus = h("div"); // the calibration screen, instead of the workspace
+  view.append(hint, status, workspace, focus);
+  header.crumb.replaceChildren("/ ", h("strong", {}, tape.name));
+  header.actions.replaceChildren(saved, undoButton, redoButton, menu, mainAction);
+  menu.addEventListener("click", (event) => {
+    if (event.target.tagName === "BUTTON") menu.open = false;
+  });
 
   const busy = () => jobs.some((j) => j.kind !== "proxy" && ACTIVE.includes(j.status));
 
   function onTime(time) {
     timeline.at(time);
-    for (const card of list.querySelectorAll(".segment")) {
-      card.classList.toggle("current", time >= +card.dataset.start && time < +card.dataset.end);
-    }
+    const cards = [...list.querySelectorAll(".segment")];
+    const now = cards.findIndex((c) => time >= +c.dataset.start && time < +c.dataset.end);
+    // the open form follows the picture, unless someone is working in the list
+    if (now >= 0 && !list.contains(document.activeElement)) selected = now;
+    cards.forEach((card, i) => {
+      card.classList.toggle("current", i === now);
+      card.classList.toggle("selected", i === selected);
+    });
+  }
+
+  function select(i) {
+    selected = i;
+    player.seek(tape.segments[i].start);
+    list.querySelectorAll(".segment").forEach((card, n) => card.classList.toggle("selected", n === i));
   }
 
   function showPlayer(at = 0) {
@@ -71,22 +94,25 @@ export async function editorView(view, state, id) {
     if (at) player.seek(at);
   }
 
-  // keepCards: a text field changed, and rebuilding the cards would take the focus away
+  // keepCards: a text field changed, and rebuilding the rows would take the focus away
   async function save(segments, keepCards = false, remember = true) {
     if (remember) {
       past = [...past, tape.segments].slice(-HISTORY);
       future = [];
     }
     tape.segments = segments;
+    saved.textContent = t("saving");
     draw(keepCards);
     const edit = ++edits;
     saving = saving.then(async () => {
-      const saved = await api("PUT", `files/${id}/segments`, { segments, revision: tape.revision ?? 0 });
+      const stored = await api("PUT", `files/${id}/segments`, { segments, revision: tape.revision ?? 0 });
       if (edit !== edits) return; // a newer edit is queued: its answer will be shown
-      tape = saved;
+      tape = stored;
+      saved.textContent = t("saved");
       draw(keepCards);
     }).catch(async (error) => {
       notify(error.message);
+      saved.textContent = "";
       await reload(); // show what is really stored
       draw();
     });
@@ -138,41 +164,50 @@ export async function editorView(view, state, id) {
   }
 
   function merge(i) {
+    selected = i - 1;
     save(tape.segments.toSpliced(i - 1, 2, { ...tape.segments[i - 1], end: tape.segments[i].end }));
   }
 
-  function drawSteps() {
-    const select = h("select", { "aria-label": t("camcorder"), "data-focus": "profile",
-      onchange: () => { chosen = select.value; } }, profiles.map((p) => h("option", { value: p.id }, p.name)));
-    select.value = profiles.some((p) => p.id === chosen) ? chosen : profiles.at(-1)?.id ?? "";
-    const exported = !!tape.exported?.some(Boolean);
-    const current = !profiles.length ? 1 : !tape.segments.length ? 2 : 3;
-    const step = (number, done, ...content) => h("section",
-      { className: `step${number === current ? " current" : ""}${done ? " done" : ""}` },
-      h("h3", {}, t(`step${number}`), done ? " ✓" : ""), h("div", { className: "row" }, content));
-    const main = (number) => (number === current ? "primary" : "");
+  function detect() {
+    const profile = profiles.some((p) => p.id === chosen) ? chosen : profiles.at(-1)?.id;
+    if (!tape.segments.length || confirm(t("overwrite"))) start("detect", { profile });
+  }
 
-    steps.replaceChildren(
-      step(1, profiles.length > 0,
-        profiles.length ? select : "",
-        h("button", { className: main(1), onclick: showCalibrator },
-          t(profiles.length ? "newCamcorder" : "calibrate")),
+  async function exportClips() {
+    await saving;
+    const [confirmed] = await confirmExport([id]);
+    if (confirmed) await start("export", { plan: confirmed.plan });
+  }
+
+  /** The one thing to do next, plus everything rarer behind the camcorder menu. */
+  function drawActions() {
+    const kept = tape.segments.filter((s) => !s.skip);
+    let label;
+    let action;
+    // days cut by hand can be exported without any camcorder
+    if (tape.segments.length) [label, action] = [t("exportCountAction", kept.length), exportClips];
+    else if (!profiles.length) [label, action] = [t("calibrate"), showCalibrator];
+    else [label, action] = [t("detect"), detect];
+    mainAction.textContent = label;
+    mainAction.onclick = action;
+    mainAction.disabled = busy() || (action === detect && !state.ocr)
+      || (action === exportClips && (!kept.length || !state.settings.output));
+
+    const picker = h("select", { "data-focus": "profile", onchange: () => { chosen = picker.value; } },
+      profiles.map((p) => h("option", { value: p.id }, p.name)));
+    picker.value = profiles.some((p) => p.id === chosen) ? chosen : profiles.at(-1)?.id ?? "";
+    menu.replaceChildren(h("summary", { className: "btn" }, t("camcorder")),
+      h("div", {},
+        profiles.length ? h("label", { className: "field-label" }, t("camcorder"), picker) : "",
+        h("button", { disabled: busy() || !profiles.length || !state.ocr, onclick: detect }, t("detect")),
+        h("button", { onclick: showCalibrator }, t(profiles.length ? "newCamcorder" : "calibrate")),
         profiles.length ? h("button", { onclick: async () => {
-          const gone = select.value;
+          const gone = picker.value;
           await api("DELETE", `profiles/${gone}`);
           profiles = profiles.filter((p) => p.id !== gone);
           draw();
-        } }, t("forget")) : ""),
-      step(2, tape.analysed,
-        h("button", { className: main(2), disabled: busy() || !profiles.length || !state.ocr,
-          onclick: () => {
-            const typed = tape.segments.some((s) => s.title || s.place);
-            if (!typed || confirm(t("overwrite"))) start("detect", { profile: select.value });
-          } }, t("detect"))),
-      step(3, tape.segments.length > 0 && tape.segments.every((s, i) => s.skip || tape.exported?.[i]),
-        h("button", { className: main(3), disabled: busy() || !tape.segments.length,
-          onclick: () => start("export") }, t("export")),
-        exported ? h("button", { disabled: busy(), onclick: async () => {
+        } }, t("forget")) : "",
+        tape.exported?.some(Boolean) ? h("button", { disabled: busy(), onclick: async () => {
           await saving;
           const { retagged } = await api("POST", `files/${id}/retag`);
           notify(t("retagged", retagged));
@@ -191,25 +226,29 @@ export async function editorView(view, state, id) {
     // redrawing replaces the fields: keep the one being used focused
     const focused = document.activeElement?.dataset?.focus;
     const scrolled = list.scrollTop;
-    drawSteps();
+    selected = Math.min(selected, Math.max(0, tape.segments.length - 1));
+    drawActions();
     drawHint();
     undoButton.disabled = busy() || !past.length;
     redoButton.disabled = busy() || !future.length;
     timeline.draw(tape.segments, busy());
     cutButton.disabled = busy();
+    heading.textContent = t("segmentCount", tape.segments.length);
     status.replaceChildren(busy() ? h("p", { className: "muted" }, t("working")) : "",
-      ...jobs.slice(-3).map(jobRow));
+      ...jobs.filter((j) => ACTIVE.includes(j.status) || j.status === "failed").slice(-3).map(jobRow));
+    const rows = () => segmentCards(tape, {
+      locked: busy(), geocoding: state.settings.geocoding, merge, select,
+      change: (i, values) => save(tape.segments.with(i, { ...tape.segments[i], ...values }),
+        Object.keys(values).every((k) => ["date", "title", "place"].includes(k))),
+    });
     if (keepCards) {
-      list.querySelectorAll(".segment").forEach((card, i) => {
-        card.style.borderLeftColor = colourOf(tape.segments, tape.segments[i]);
+      // refresh the headline of each row, leave its form alone
+      const fresh = rows();
+      list.querySelectorAll(".segment .summary").forEach((node, i) => {
+        node.replaceWith(fresh[i].querySelector(".summary"));
       });
     } else {
-      list.replaceChildren(...segmentCards(tape, {
-        locked: busy(), geocoding: state.settings.geocoding, merge,
-        seek: (at) => player.seek(at),
-        change: (i, values) => save(tape.segments.with(i, { ...tape.segments[i], ...values }),
-          Object.keys(values).every((k) => ["date", "title", "place"].includes(k))),
-      }));
+      list.replaceChildren(...rows());
     }
     list.scrollTop = scrolled;
     if (focused) view.querySelector(`[data-focus="${focused}"]`)?.focus({ preventScroll: true });
@@ -219,13 +258,19 @@ export async function editorView(view, state, id) {
   function showCalibrator() {
     const at = player.time();
     player.close();
-    calibrating = true;
-    stage.replaceChildren(calibrator(tape, at, (profile) => {
-      calibrating = false;
+    workspace.hidden = header.actions.hidden = true; // one task on the screen
+    calibration = calibrator(tape, at, (profile) => {
+      if (closed) return; // the answer came after the page was left
+      calibration = null;
+      focus.replaceChildren();
+      workspace.hidden = header.actions.hidden = false;
       if (profile) profiles = [...profiles, profile], chosen = profile.id;
       showPlayer(at);
       draw();
-    }));
+      if (profile && !busy()) detect(); // the reason one calibrates
+    });
+    focus.replaceChildren(calibration);
+    hint.hidden = true;
   }
 
   async function poll() {
@@ -237,7 +282,7 @@ export async function editorView(view, state, id) {
       const finished = before.filter((b) => !jobs.some((j) => j.id === b.id && ACTIVE.includes(j.status)));
       if (finished.length) {
         await reload();
-        if (finished.some((j) => j.kind === "proxy")) showPlayer(player.time());
+        if (finished.some((j) => j.kind === "proxy") && !calibration) showPlayer(player.time());
       }
       if (closed) return;
       // redraw rows only when something ended, so that typing is not interrupted
@@ -251,12 +296,12 @@ export async function editorView(view, state, id) {
   draw();
   poll();
   const unlisten = listen({
-    toggle: () => !calibrating && player.toggle(),
-    seekBy: (step) => (calibrating ? false : player.seek(player.time() + step)),
-    segment: (direction) => (calibrating || !tape.segments.length ? false : jump(direction)),
-    cut: () => (calibrating ? false : cut()),
-    undo: () => (calibrating ? false : undo()),
-    redo: () => (calibrating ? false : redo()),
+    toggle: () => !calibration && player.toggle(),
+    seekBy: (step) => (calibration ? false : player.seek(player.time() + step)),
+    segment: (direction) => (calibration || !tape.segments.length ? false : jump(direction)),
+    cut: () => (calibration ? false : cut()),
+    undo: () => (calibration ? false : undo()),
+    redo: () => (calibration ? false : redo()),
   });
   return () => {
     unlisten();

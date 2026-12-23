@@ -4,13 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>tapecut</title>
+  <link rel="icon" type="image/svg+xml" href="/static/logo.svg">
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
   <header>
-    <a class="brand" href="#files">tapecut</a>
-    <nav><a href="#files" data-t="files"></a><a href="#settings" data-t="settings"></a></nav>
-    <button id="quit" data-t="quit" hidden></button>
+    <a class="brand" href="#files"><img src="/static/logo.svg" alt="" width="32" height="32">tapecut</a>
+    <span id="crumb"></span>
+    <span class="grow"></span>
+    <div id="actions"></div>
+    <a class="btn quiet" href="#settings" data-t="settings"></a>
+    <button id="quit" class="quiet" data-t="quit" hidden></button>
   </header>
   <p id="notice" role="status" hidden></p>
   <main id="view"></main>

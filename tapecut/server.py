@@ -26,7 +26,10 @@ from . import __version__, config, encode, frames, jobs, media, naming, profiles
 WEB = Path(__file__).parent / "web"
 LOOPBACK = ("127.0.0.1", "localhost", "::1")
 GEOCODER = "https://nominatim.openstreetmap.org/search"
+# not left to the system table, which is incomplete or wrong on some Windows installations
+TYPES = {".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2"}
 MAX_BODY = 4 << 20
+THUMBNAILS = threading.Semaphore(3)
 MAX_STREAMS = 4      # live conversions at once
 AUTH_DELAY = 1.0     # seconds lost on a wrong password
 CSP = "default-src 'self'; img-src 'self' blob:; media-src 'self'; frame-ancestors 'none'"
@@ -243,7 +246,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(416, b"", "text/plain", {"Content-Range": f"bytes */{size}"})
             status, headers["Content-Range"] = 206, f"bytes {start}-{end}/{size}"
         headers["Content-Length"] = str(end - start + 1)
-        self._headers(status, mimetypes.guess_type(path.name)[0] or "application/octet-stream", headers)
+        kind = TYPES.get(path.suffix) or mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        self._headers(status, kind, headers)
         if self.command == "HEAD":
             return
         with open(path, "rb") as f:
@@ -259,7 +263,7 @@ def index(request):
     request.file(WEB / "index.html")
 
 
-@route("GET", r"/static/([a-z0-9_]+\.(?:js|css))")
+@route("GET", r"/static/([a-z0-9_-]+\.(?:js|css|svg|woff2))")
 def static(request, name):
     path = WEB / name
     if not path.is_file():
@@ -329,6 +333,17 @@ def get_file(request, tape_id):
     return tape
 
 
+@route("GET", r"/api/files/(\w+)/plan")
+def plan(request, tape_id):
+    """What an export would write: one name per segment kept."""
+    tape = project.load(tape_id)
+    settings = config.load()
+    if not settings.output:
+        raise Error(400, "no output folder configured")
+    return {"output": settings.output, "profile": settings.profile,
+            "version": project.plan_version(tape, settings), "clips": project.plan(tape, settings)}
+
+
 @route("PUT", r"/api/files/(\w+)/segments")
 def put_segments(request, tape_id):
     body = request.body()
@@ -361,7 +376,8 @@ def frame(request, tape_id):
 def thumb(request, tape_id):
     tape = project.load(tape_id)
     at = min(float(request.query.get("t", 0)), max(0.0, tape["info"]["duration"] - 0.5))
-    data = frames.thumbnail(project.source_of(tape), at, tape["info"])
+    with THUMBNAILS:  # a page asks for many at once, each one is an ffmpeg process
+        data = frames.thumbnail(project.source_of(tape), at, tape["info"])
     request._send(200, data, "image/jpeg", {"Cache-Control": "private, max-age=86400"})
 
 
@@ -422,9 +438,18 @@ def add_job(request):
         if body.get("profile") not in profiles.load():
             raise Error(400, "calibrate a camcorder first")
         options["profile"] = body["profile"]
-    if body["kind"] == "export" and not config.load().output:
-        raise Error(400, "no output folder configured")
-    return request.server.queue.add(body["kind"], str(body["id"]), **options)
+    tape_id = str(body["id"])
+    # the lock keeps a job from starting in the middle of a save (see put_segments)
+    with project.lock:
+        if body["kind"] == "export":
+            settings = config.load()
+            if not settings.output:
+                raise Error(400, "no output folder configured")
+            if "plan" in body:
+                if body["plan"] != project.plan_version(project.load(tape_id), settings):
+                    raise Error(409, "the tape or the settings changed: check the list of files again")
+                options["plan"] = body["plan"]
+        return request.server.queue.add(body["kind"], tape_id, **options)
 
 
 @route("DELETE", r"/api/jobs/(\w+)")

@@ -26,25 +26,27 @@ async function route() {
     if (!state.ocr) notify(t("noOcr"));
     const [page, id] = location.hash.slice(1).split("/");
     if (mine !== latest) return;
-    // each page draws into its own box: a slow, outdated one stays detached
+    // each page draws into its own boxes: a slow, outdated one stays detached
     const box = document.createElement("div");
+    const header = { crumb: document.createElement("span"), actions: document.createElement("div") };
+    header.actions.className = "actions";
     view.replaceChildren(box);
-    view.classList.toggle("wide", page === "tape");
+    document.getElementById("crumb").replaceChildren(header.crumb);
+    document.getElementById("actions").replaceChildren(header.actions);
+    // the editor is a viewing room: dark whatever the system says
+    document.documentElement.classList.toggle("room", page === "tape");
+    let close;
     if (page === "settings") await settingsView(box, state);
-    else if (page === "tape") {
-      const close = await editorView(box, state, id);
-      if (mine === latest) leave = close;
-      else close();
-    } else {
-      const close = await filesView(box, state);
-      if (mine === latest) leave = close;
-      else close();
-    }
+    else if (page === "tape") close = await editorView(box, state, id, header);
+    else close = await filesView(box, state, header);
+    if (mine === latest) leave = close ?? null;
+    else close?.();
   } catch (error) {
     notify(error.message);
   }
 }
 
 addEventListener("hashchange", route);
+addEventListener("tapecut:reload", route);
 addEventListener("unhandledrejection", (event) => notify(event.reason.message));
 route();

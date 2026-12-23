@@ -55,7 +55,7 @@ class Queue:
             for job in self.jobs:
                 if (job["kind"], job["tape"]) == (kind, tape_id) and job["status"] in ("queued", "running"):
                     if job["options"] != options:
-                        raise ValueError("this tape is already queued with another camcorder")
+                        raise ValueError("this tape is already queued with other choices")
                     return job
             job = {"id": uuid.uuid4().hex[:12], "kind": kind, "tape": tape_id, "options": options,
                    "status": "queued", "progress": 0.0, "error": ""}
@@ -126,7 +126,7 @@ class Queue:
         tape = project.load(tape_id)
         source = project.source_of(tape)
         if job["kind"] == "export":
-            project.export_all(tape_id, settings, progress, cancelled)
+            project.export_all(tape_id, settings, progress, cancelled, job["options"].get("plan"))
         elif job["kind"] == "proxy":
             proxy.build(tape_id, source, tape["info"], settings.proxy_height, settings.hardware,
                         progress, cancelled)

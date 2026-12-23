@@ -1,4 +1,4 @@
-# tapecut
+# <img src="packaging/tapecut.svg" alt="" width="40" align="top"> tapecut
 
 Split digitised camcorder and VHS tapes into one video per recording date, using the date
 stamp burned into the picture. Everything runs on your machine.
@@ -29,9 +29,9 @@ anything. The screenshots show a generated test tape.
 The desktop builds are not signed: see [first start](docs/USER-GUIDE.md#first-start).
 
 ## Use
-1. **Settings**: choose the source folders and the destination.
-2. Open a tape, pause where the date shows, **Calibrate camcorder**.
-3. **Detect dates**, check the segments, **Export**.
+1. Choose the folder of your tapes and the output folder.
+2. Open a tape, go where the date shows, **Calibrate camcorder**: the detection starts.
+3. Check the days, **Export**.
 
 Full instructions: [user guide](docs/USER-GUIDE.md).
 

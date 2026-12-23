@@ -58,9 +58,10 @@ def render(template: str, date_format: str, *, date="", title="", source="", ind
     return Path(*parts)
 
 
-def unique(path: Path) -> Path:
+def unique(path: Path, taken=()) -> Path:
+    """The path, numbered if a file or a name in `taken` already uses it."""
     candidate, n = path, 2
-    while candidate.exists():
+    while candidate.exists() or candidate in taken:
         candidate = path.with_name(f"{path.stem} ({n}){path.suffix}")
         n += 1
     return candidate

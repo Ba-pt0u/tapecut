@@ -1,17 +1,11 @@
 import { clock, h } from "./dom.js";
 import { t } from "./i18n.js";
+import { clipBlock } from "./strip.js";
 
-export const COLOURS = ["#3b6ea8", "#c96a10", "#3f7f3a", "#b83f41", "#3f8580", "#8a6d00", "#8d5a86", "#7a5c43"];
 const MIN_LENGTH = 1; // seconds a segment keeps when a boundary is dragged
 
-export function colourOf(segments, segment) {
-  if (!segment.date) return "#777";
-  const dates = [...new Set(segments.map((s) => s.date).filter(Boolean))];
-  return COLOURS[dates.indexOf(segment.date) % COLOURS.length];
-}
-
-/** Segments as labelled blocks. Click to seek; drag a boundary to move it. */
-export function createTimeline(duration, { seek, move }) {
+/** The tape as a film strip. Click to seek; drag a boundary to move it. */
+export function createTimeline(tapeId, duration, { seek, move }) {
   const head = h("div", { className: "head" });
   const bar = h("div", { className: "timeline" });
   const percent = (seconds) => `${seconds / duration * 100}%`;
@@ -72,13 +66,14 @@ export function createTimeline(duration, { seek, move }) {
 
   function draw(segments, locked) {
     const blocks = segments.map((segment) => {
-      const block = h("div", { className: "block", title: `${segment.date || t("undated")} ${segment.title ?? ""}` },
-        h("span", {}, segment.date || t("undated")));
-      block.classList.toggle("skipped", !!segment.skip);
-      block.style.backgroundColor = colourOf(segments, segment);
+      const block = clipBlock(tapeId, segment);
       place(block, segment.start, segment.end);
       return block;
     });
+    if (!blocks.length) {
+      blocks.push(h("div", { className: "clip blank" }));
+      place(blocks[0], 0, duration);
+    }
     bar.replaceChildren(...blocks, ...segments.slice(1).map((_, i) => handle(segments, i + 1, blocks, locked)), head);
   }
 
