@@ -1,13 +1,11 @@
-A new look, and easier review of long tapes.
+A tidier editor on large screens.
 
-- New logo and interface: guided first start, tapes shown as film strips of their days, a dark
-  editor, a calibration screen of its own and a list of the files before each export.
-- Tape list in a foldable sidebar.
-- Timeline: drag or wheel to move, picture and time on hover, no more black screen or jumping
-  layout while seeking.
-- Suggested cuts where the picture changes abruptly: jump with N and P, or cut at all of them.
+- The editor fits the window: only the tape list scrolls, and a list of days too long to fit.
+- Wider list of days, one line per day.
+- Tapes with the same file name show their folder.
+- Fixes the list of keyboard shortcuts, which was unreadable.
 
-Projects and settings from 1.1.0 are kept.
+Projects and settings from 1.2.0 are kept.
 
 The desktop packages are not signed: see the user guide for the first start. Check the
 segments before relying on them.
