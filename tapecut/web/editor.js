@@ -45,8 +45,11 @@ export async function editorView(view, state, id, header) {
   const status = h("div", { className: "status" });
   const heading = h("h2");
   const list = h("div", { className: "segments" });
+  // the editing buttons, on the same line as the playback ones
+  const tools = h("div", { className: "tools" }, cutButton, suggestions);
+  const shortcuts = help();
   const workspace = h("div", { className: "editor" },
-    h("section", { className: "viewer" }, stage, h("div", { className: "row" }, cutButton, suggestions), help()),
+    h("section", { className: "viewer" }, stage),
     h("aside", {}, heading, list),
     h("footer", {}, timeline.node));
   const focus = h("div"); // the calibration screen, instead of the workspace
@@ -89,10 +92,11 @@ export async function editorView(view, state, id, header) {
         notify(t("playbackFailed"));
       }
     });
-    const note = tape.direct ? null : h("div", { className: "row muted" },
-      t(tape.proxy ? "useProxy" : "converted"),
-      !tape.proxy && h("button", { onclick: () => start("proxy") }, t("makeProxy")));
-    stage.replaceChildren(player.node, note ?? "");
+    const note = tape.direct ? "" : tape.proxy ? h("span", { className: "muted" }, t("useProxy"))
+      : h("button", { title: t("converted"), onclick: () => start("proxy") }, t("makeProxy"));
+    player.controls.querySelector(".clock").after(tools, note);
+    player.controls.append(shortcuts);
+    stage.replaceChildren(player.node);
     if (at) player.seek(at);
   }
 
@@ -191,10 +195,9 @@ export async function editorView(view, state, id, header) {
     const cuts = tape.cuts ?? [];
     timeline.suggest(cuts);
     suggestions.replaceChildren(...(cuts.length ? [
-      h("button", { onclick: () => jumpCut(-1) }, t("previousCut")),
-      h("button", { onclick: () => jumpCut(1) }, t("nextCut")),
-      h("button", { disabled: busy(), onclick: cutAll }, t("cutAll")),
-      h("span", { className: "muted" }, t("cutCount", cuts.length))] : []));
+      h("button", { title: t("cutCount", cuts.length), onclick: () => jumpCut(-1) }, t("previousCut")),
+      h("button", { title: t("cutCount", cuts.length), onclick: () => jumpCut(1) }, t("nextCut")),
+      h("button", { title: t("cutCount", cuts.length), disabled: busy(), onclick: cutAll }, t("cutAll"))] : []));
   }
 
   function merge(i) {
@@ -251,7 +254,7 @@ export async function editorView(view, state, id, header) {
 
   function drawHint() {
     const settingsLink = () => h("a", { href: "#settings" }, t("settings"));
-    if (!profiles.length) hint.replaceChildren(t("hintCalibrate"));
+    if (!profiles.length && !tape.segments.length) hint.replaceChildren(t("hintCalibrate"));
     else if (tape.segments.length && !state.settings.output) hint.replaceChildren(t("hintOutput"), " ", settingsLink());
     else hint.replaceChildren();
     hint.hidden = !hint.childNodes.length;
@@ -271,7 +274,9 @@ export async function editorView(view, state, id, header) {
     cutButton.disabled = busy();
     heading.textContent = t("segmentCount", tape.segments.length);
     status.replaceChildren(busy() ? h("p", { className: "muted" }, t("working")) : "",
-      ...jobs.filter((j) => ACTIVE.includes(j.status) || j.status === "failed").slice(-3).map(jobRow));
+      ...jobs.filter((j) => ACTIVE.includes(j.status) || j.status === "failed")
+        // a search for cuts still waiting its turn is not worth a line
+        .filter((j) => j.kind !== "cuts" || j.status !== "queued").slice(-3).map(jobRow));
     const rows = () => segmentCards(tape, {
       locked: busy(), geocoding: state.settings.geocoding, merge, select,
       change: (i, values) => save(tape.segments.with(i, { ...tape.segments[i], ...values }),
@@ -323,7 +328,10 @@ export async function editorView(view, state, id, header) {
       }
       if (closed) return;
       // redraw rows only when something ended, so that typing is not interrupted
+      // a job that just started may not have its line yet
+      const unseen = jobs.some((j) => j.status === "running" && !status.querySelector(`[data-job="${j.id}"]`));
       if (finished.length) draw(finished.every((j) => j.kind === "cuts")); // leave the fields alone
+      else if (unseen) draw(true);
       else updateJobRows(status, jobs);
       poll();
     }, 1000);

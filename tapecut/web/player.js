@@ -102,13 +102,13 @@ export function createPlayer(tape, onTime) {
   // the stage keeps the shape of the picture: nothing moves while the video loads
   const aspect = tape.info.aspect || tape.info.width / tape.info.height;
   const stage = h("div", { className: "stage" }, video, still);
-  stage.style.aspectRatio = aspect;
-  stage.style.maxWidth = `${58 * aspect}vh`;
-  const node = h("div", { className: "player" }, stage, controls);
+  stage.style.setProperty("--aspect", aspect);
+  // the screen takes what the page leaves; the stage fits inside it
+  const node = h("div", { className: "player" }, h("div", { className: "screen" }, stage), controls);
   report(0);
 
   return {
-    node, video, live, time, seek, preview, toggle,
+    node, controls, video, live, time, seek, preview, toggle,
     close() {
       video.pause();
       video.removeAttribute("src");

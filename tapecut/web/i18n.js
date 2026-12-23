@@ -44,7 +44,7 @@ const TEXT = {
     cut: "Couper ici", merge: "Fusionner avec le précédent", export: "Exporter", retag: "Répercuter sur les exports", overwrite: "La détection remplace les segments, titres et lieux compris. Continuer ?", retagged: "{0} clip(s) mis à jour.",
     start: "Début", end: "Fin", date: "Date", title: "Titre", place: "Lieu", skip: "Ignorer", search: "Chercher",
     undated: "sans date", "unset-clock": "horloge sans doute non réglée", save: "Enregistrer", saved: "Enregistré.",
-    converted: "Conversion à la volée", makeProxy: "Créer un proxy allégé", useProxy: "Lecture du proxy",
+    converted: "Conversion à la volée", makeProxy: "Proxy allégé", useProxy: "Lecture du proxy",
     sources: "Dossiers source", output: "Dossier de destination", choose: "Choisir…", add: "Ajouter un dossier…", remove: "Retirer",
     nameTemplate: "Modèle de nom de fichier", dateFormat: "Format de date", profile: "Compression", compatible: "Compatible (H.264)",
     compact: "Compact (HEVC)", maximum: "Le plus petit (AV1)", hardware: "Encodage matériel", auto: "Automatique", none: "Désactivé",

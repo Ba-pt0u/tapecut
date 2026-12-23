@@ -26,10 +26,15 @@ narrow.addEventListener("change", preferred);
 preferred();
 
 function draw() {
-  panel.replaceChildren(h("h2", {}, t("files")), ...(tapes ?? []).filter((f) => f.id)
+  const found = (tapes ?? []).filter((f) => f.id);
+  // tapes with the same file name are told apart by their folder
+  const twice = (name) => found.filter((f) => f.name === name).length > 1;
+  const folder = (file) => file.source.split(/[\\/]/).at(-2);
+  panel.replaceChildren(h("h2", {}, t("files")), ...found
     .toSorted((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })).map((file) => {
     const link = h("a", { href: `#tape/${file.id}`, onclick: () => narrow.matches && open(false) },
-      h("strong", {}, file.name), h("span", { className: "muted" }, t(progressOf(file))));
+      h("strong", {}, twice(file.name) ? `${folder(file)} / ${file.name}` : file.name),
+      h("span", { className: "muted" }, t(progressOf(file))));
     if (file.id === current) link.setAttribute("aria-current", "page");
     return link;
   }));
