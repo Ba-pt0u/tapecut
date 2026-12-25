@@ -25,6 +25,53 @@ const preferred = () => open(!narrow.matches && localStorage.getItem(KEY) !== "c
 narrow.addEventListener("change", preferred);
 preferred();
 
+// its width is dragged, or set with the arrow keys; double click for the default
+const WIDTH = "tapecut.libraryWidth";
+const grip = document.getElementById("resize");
+const limits = () => [180, Math.max(180, Math.min(640, Math.round(innerWidth * 0.4)))];
+
+function resize(width) {
+  const [min, max] = limits();
+  const kept = Math.round(Math.min(max, Math.max(min, width)));
+  document.documentElement.style.setProperty("--library", `${kept}px`);
+  grip.setAttribute("aria-valuemin", min);
+  grip.setAttribute("aria-valuemax", max);
+  grip.setAttribute("aria-valuenow", kept);
+}
+const remember = () => localStorage.setItem(WIDTH, String(Math.round(panel.getBoundingClientRect().width)));
+function reset() {
+  localStorage.removeItem(WIDTH);
+  document.documentElement.style.removeProperty("--library");
+  grip.removeAttribute("aria-valuenow");
+}
+
+grip.addEventListener("pointerdown", (event) => {
+  if (event.button !== 0) return;
+  event.preventDefault();
+  grip.setPointerCapture(event.pointerId);
+  const start = event.clientX;
+  const from = panel.getBoundingClientRect().width;
+  let moved = false;
+  const move = (e) => { moved = true; resize(from + e.clientX - start); };
+  const end = () => {
+    grip.removeEventListener("pointermove", move);
+    if (moved) remember();
+  };
+  grip.addEventListener("pointermove", move);
+  grip.addEventListener("lostpointercapture", end, { once: true });
+});
+grip.addEventListener("dblclick", reset);
+grip.addEventListener("keydown", (event) => {
+  const step = { ArrowLeft: -16, ArrowRight: 16 }[event.key];
+  if (!step) return;
+  event.preventDefault();
+  event.stopPropagation(); // the arrows also move in the video
+  resize(panel.getBoundingClientRect().width + step);
+  remember();
+});
+const saved = Number(localStorage.getItem(WIDTH));
+if (saved) resize(saved);
+
 /** The file name, with as many parent folders as it takes to tell namesakes apart. */
 function labels(files) {
   const namesakes = new Map();
@@ -50,9 +97,11 @@ function draw() {
   const name = labels(found);
   panel.replaceChildren(h("h2", {}, t("files")), ...found
     .toSorted((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })).map((file) => {
+    const folder = name.get(file).slice(0, -file.name.length).replace(/ \/ $/, "");
     const link = h("a", { href: `#tape/${file.id}`, onclick: () => narrow.matches && open(false) },
-      h("strong", {}, name.get(file)),
-      h("span", { className: "muted" }, t(progressOf(file))));
+      h("strong", {}, file.name),
+      h("span", { className: "muted" }, t(progressOf(file))),
+      folder ? h("small", { className: "muted", title: folder }, folder) : "");
     if (file.id === current) link.setAttribute("aria-current", "page");
     return link;
   }));
@@ -78,6 +127,8 @@ export async function showLibrary(id, settings) {
   panel.hidden = toggle.hidden = !configured;
   toggle.title = t("files");
   toggle.setAttribute("aria-label", t("files"));
+  grip.title = t("resizeList");
+  grip.setAttribute("aria-label", t("resizeList"));
   current = id;
   if (!configured) return;
   if (tapes === null && id) setTapes((await api("POST", "scan")).files);

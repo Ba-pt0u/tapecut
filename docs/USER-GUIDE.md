@@ -35,7 +35,7 @@ tapecut itself does not encrypt traffic.
 | Deinterlace | leave on Automatic |
 | Place lookup | off by default: when on, the text you type is sent to OpenStreetMap |
 
-The tape list on the left (☰ to fold it) switches tapes. On the first start, choose the folder of your tapes and the output folder. The **Tapes**
+The tape list on the left (☰ to fold it, drag its edge to resize it) switches tapes. On the first start, choose the folder of your tapes and the output folder. The **Tapes**
 page then shows each tape as a film strip of its days, with its next step; tick several of them to detect or export them in one go. Detection of several tapes
 uses each tape's camcorder, or the one selected next to the buttons.
 
