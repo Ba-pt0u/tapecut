@@ -186,7 +186,7 @@ dialog li button { width: 100%; text-align: left; border: 0; background: none; w
 }
 @media (max-width: 68rem) {
   #resize { display: none; }
-  #library { max-width: 85vw; position: fixed; z-index: 20; top: 60px; bottom: 0; box-shadow: 0 8px 24px #0006; }
+  #library { width: 15rem; max-width: 85vw; position: fixed; z-index: 20; top: 60px; bottom: 0; box-shadow: 0 8px 24px #0006; }
   .editor, .calibration { grid-template-columns: minmax(0, 1fr); }
   .editor footer { position: static; order: -1; }
   .segments { max-height: none; }

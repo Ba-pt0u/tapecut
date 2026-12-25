@@ -69,8 +69,9 @@ grip.addEventListener("keydown", (event) => {
   resize(panel.getBoundingClientRect().width + step);
   remember();
 });
+// not limited to this window: the style caps it while the window is small, and a narrow one ignores it
 const saved = Number(localStorage.getItem(WIDTH));
-if (saved) resize(saved);
+if (saved) document.documentElement.style.setProperty("--library", `${Math.min(640, Math.max(180, saved))}px`);
 
 /** The file name, with as many parent folders as it takes to tell namesakes apart. */
 function labels(files) {
