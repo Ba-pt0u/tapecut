@@ -155,12 +155,15 @@ dialog li button { width: 100%; text-align: left; border: 0; background: none; w
 
 .shell { display: flex; align-items: flex-start; }
 .shell > main { flex: 1; min-width: 0; }
-#library { flex: none; width: 15rem; position: sticky; top: 0; max-height: 100vh; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding: 1rem .6rem; background: var(--card); border-right: 1px solid var(--line); min-height: calc(100vh - 60px); }
+#library { flex: none; width: var(--library, 15rem); max-width: 40vw; position: sticky; top: 0; max-height: 100vh; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding: 1rem .6rem; background: var(--card); border-right: 1px solid var(--line); min-height: calc(100vh - 60px); }
 #library h2 { margin: 0 .5rem .5rem; }
 #library a { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; column-gap: .5rem; flex: none; padding: .25rem .5rem; border-radius: 8px; text-decoration: none; overflow-wrap: anywhere; }
 #library a span { font-size: .8rem; }
 #library a[aria-current] { background: var(--paper); box-shadow: inset 3px 0 var(--blue); }
-.folded #library { display: none; }
+#library small { flex-basis: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .75rem; }
+.folded #library, .folded #resize, #library[hidden] + #resize { display: none; }
+#resize { flex: none; align-self: stretch; width: 9px; margin: 0 -4px 0 -5px; position: relative; z-index: 15; cursor: col-resize; touch-action: none; }
+#resize:hover, #resize:active, #resize:focus-visible { background: var(--blue); }
 
 @media (min-width: 68.01rem) and (min-height: 34rem) {
   .room body { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
@@ -171,12 +174,19 @@ dialog li button { width: 100%; text-align: left; border: 0; background: none; w
   .room #view > div > div:last-child { min-height: 0; overflow: auto; }
   .room #view > div > div.editor { overflow: visible; }
 }
+/* a tall window: the video takes the whole width, the list of days goes below */
+@media (min-width: 68.01rem) and (min-height: 34rem) and (max-aspect-ratio: 7/5) {
+  .editor { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto; }
+  .editor footer { order: 1; }
+  .editor aside { order: 2; max-height: 32vh; }
+}
 @media (max-width: 68rem), (max-height: 34rem) {
   .screen { flex: none; container-type: normal; }
   .viewer .stage { width: 100%; max-width: calc(70vh * var(--aspect)); }
 }
 @media (max-width: 68rem) {
-  #library { position: fixed; z-index: 20; top: 60px; bottom: 0; box-shadow: 0 8px 24px #0006; }
+  #resize { display: none; }
+  #library { width: 15rem; max-width: 85vw; position: fixed; z-index: 20; top: 60px; bottom: 0; box-shadow: 0 8px 24px #0006; }
   .editor, .calibration { grid-template-columns: minmax(0, 1fr); }
   .editor footer { position: static; order: -1; }
   .segments { max-height: none; }
