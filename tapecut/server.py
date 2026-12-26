@@ -88,6 +88,7 @@ class Server(ThreadingHTTPServer):
             raise ValueError("set TAPECUT_PASSWORD to listen beyond this machine")
         self.password = password
         self.protected = bool(password or self.changed)
+        self.checking = threading.Lock()
         self.accepted = None  # digest of the last right password, as hashing is slow on purpose
         self.desktop = desktop
         self.on_quit = None
@@ -107,6 +108,10 @@ class Server(ThreadingHTTPServer):
         return base if self.protected else f"{base}?token={self.token}"
 
     def right_password(self, given: bytes) -> bool:
+        with self.checking:  # one slow hash at a time, never across a change of password
+            return self._verify(given)
+
+    def _verify(self, given: bytes) -> bool:
         digest = hashlib.sha256(given).digest()
         if self.accepted and hmac.compare_digest(digest, self.accepted):
             return True
@@ -311,12 +316,14 @@ def change_password(request):
     current, new = str(body.get("current", "")), str(body.get("new", ""))
     if len(new) < passwords.MIN_LENGTH:
         raise Error(400, f"at least {passwords.MIN_LENGTH} characters")
+    with server.checking:
+        if server._verify(current.encode()):
+            server.changed = passwords.save(new)
+            server.accepted = None
+            return None
     with server.failures:
-        if not server.right_password(current.encode()):
-            time.sleep(AUTH_DELAY)
-            raise Error(403, "wrong current password")
-        server.changed = passwords.save(new)
-        server.accepted = None
+        time.sleep(AUTH_DELAY)
+    raise Error(403, "wrong current password")
 
 
 @route("GET", r"/api/encoders")

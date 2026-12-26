@@ -93,9 +93,10 @@ function passwordForm() {
   const current = input("currentPassword", "current-password");
   const fresh = input("newPassword", "new-password");
   const again = input("againPassword", "new-password");
-  fresh.minLength = 8;
   return h("form", { className: "row", onsubmit: async (event) => {
     event.preventDefault();
+    // counted in characters, as the server does
+    if ([...fresh.value].length < 8) return notify(t("passwordShort"));
     if (fresh.value !== again.value) return notify(t("passwordsDiffer"));
     try {
       await api("PUT", "password", { current: current.value, new: fresh.value });
