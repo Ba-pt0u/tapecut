@@ -5,6 +5,8 @@ export async function api(method, path, body) {
     body: method === "GET" ? undefined : JSON.stringify(body ?? {}),
   });
   const value = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(value.error || response.statusText);
+  if (!response.ok) {
+    throw Object.assign(new Error(value.error || response.statusText), { status: response.status });
+  }
   return value;
 }

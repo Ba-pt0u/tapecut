@@ -83,5 +83,25 @@ export async function settingsView(view, state) {
     field("geocoding", h("input", { type: "checkbox", checked: settings.geocoding,
       onchange: (e) => store({ geocoding: e.target.checked }) })),
     choice("language", "language", [["", t("auto")], ["en", "English"], ["fr", "Français"]]));
+  if (state.password) view.append(field("password", passwordForm()));
   drawFolders();
+}
+
+function passwordForm() {
+  const input = (label, autocomplete) => h("input", { type: "password", required: true, autocomplete,
+    "aria-label": t(label), placeholder: t(label) });
+  const current = input("currentPassword", "current-password");
+  const fresh = input("newPassword", "new-password");
+  const again = input("againPassword", "new-password");
+  fresh.minLength = 8;
+  return h("form", { className: "row", onsubmit: async (event) => {
+    event.preventDefault();
+    if (fresh.value !== again.value) return notify(t("passwordsDiffer"));
+    try {
+      await api("PUT", "password", { current: current.value, new: fresh.value });
+    } catch (error) {
+      return notify(error.status === 403 ? t("wrongPassword") : error.message);
+    }
+    location.reload(); // the browser asks for the new one
+  } }, current, fresh, again, h("button", { type: "submit" }, t("change")));
 }

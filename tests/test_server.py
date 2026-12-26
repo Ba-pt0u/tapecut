@@ -1,3 +1,4 @@
+import base64
 import http.client
 import json
 import os
@@ -23,6 +24,38 @@ class Cuts(unittest.TestCase):
             self.assertIsNone(frames.all_scene_cuts(tape, 12.0, cancelled=lambda: True))
             with self.assertRaises(RuntimeError):
                 frames.all_scene_cuts(Path(folder) / "missing.avi", 12.0)
+
+
+class Password(unittest.TestCase):
+    def test_can_be_changed_and_survives_a_restart(self):
+        def call(web, password, method, path, body=None):
+            connection = http.client.HTTPConnection(*web.server_address, timeout=30)
+            login = base64.b64encode(f"me:{password}".encode()).decode()
+            connection.request(method, path, body and json.dumps(body),
+                               {"Authorization": f"Basic {login}", "Content-Type": "application/json"})
+            status = connection.getresponse().status
+            connection.close()
+            return status
+
+        def run():
+            web = server.Server(password="from-the-env", run_jobs=False)
+            threading.Thread(target=web.serve_forever, daemon=True).start()
+            self.addCleanup(web.server_close)
+            self.addCleanup(web.shutdown)
+            return web
+
+        with tempfile.TemporaryDirectory() as data, mock.patch.dict(os.environ, TAPECUT_DATA=data), \
+                mock.patch.object(server, "AUTH_DELAY", 0):
+            web = run()
+            change = {"current": "from-the-env", "new": "chosen later"}
+            self.assertEqual(call(web, "from-the-env", "PUT", "/api/password",
+                                  {**change, "current": "guess"}), 403)
+            self.assertEqual(call(web, "from-the-env", "PUT", "/api/password", {**change, "new": "short"}), 400)
+            self.assertEqual(call(web, "from-the-env", "PUT", "/api/password", change), 200)
+            for one in (web, run()):
+                self.assertEqual(call(one, "chosen later", "GET", "/api/state"), 200)
+                self.assertEqual(call(one, "from-the-env", "GET", "/api/state"), 401)
+            self.assertNotIn("chosen later", (Path(data) / "password.json").read_text())
 
 
 class Api(unittest.TestCase):

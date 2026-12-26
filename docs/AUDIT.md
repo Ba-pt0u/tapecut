@@ -9,7 +9,7 @@ detection rules are judged by their figures, see DATE-DETECTION.md.
 | Risk | Measure |
 |---|---|
 | Web page calling the local server | per-launch token in a `SameSite=Strict` cookie, `Host` check, `Origin` and JSON checks on writes |
-| Exposure on a network | refuses to listen beyond loopback without a password; constant-time comparison; wrong guesses delayed one at a time |
+| Exposure on a network | refuses to listen beyond loopback without a password; constant-time comparison; wrong guesses delayed one at a time; a password changed from the interface is stored as a salted scrypt hash |
 | Path traversal | videos addressed by content hash; folders limited to allowed roots; names built from a template are cleaned |
 | Script injection | UI never uses `innerHTML`; restrictive Content-Security-Policy |
 | Command injection | ffmpeg always run with an argument list, never a shell |

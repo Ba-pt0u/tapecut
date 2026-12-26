@@ -21,6 +21,10 @@ Open http://localhost:8000 (any user name, your password). In **Settings** pick 
 as source and `/output` as destination. `PUID`/`PGID` set the owner of the exported files.
 For Intel or AMD hardware encoding, uncomment `devices` in `compose.yaml`.
 
+Change the password later in **Settings → Password**; the browser then asks for the new one.
+It is kept hashed in `./data/password.json` and replaces `TAPECUT_PASSWORD`. Forgotten it?
+Delete that file and restart the container: `TAPECUT_PASSWORD` applies again.
+
 To reach it from other machines, keep the password and put an HTTPS reverse proxy in front:
 tapecut itself does not encrypt traffic.
 

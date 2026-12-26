@@ -5,6 +5,7 @@ address a per-launch token protects the API; elsewhere a password is mandatory.
 """
 
 import base64
+import hashlib
 import hmac
 import json
 import mimetypes
@@ -21,7 +22,8 @@ from dataclasses import asdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import __version__, config, encode, frames, jobs, media, naming, profiles, project, proxy
+from . import __version__, config, encode, frames, jobs, media, naming, password as passwords
+from . import profiles, project, proxy
 
 WEB = Path(__file__).parent / "web"
 LOOPBACK = ("127.0.0.1", "localhost", "::1")
@@ -80,9 +82,13 @@ class Server(ThreadingHTTPServer):
     def __init__(self, host="127.0.0.1", port=0, password="", roots=None, run_jobs=True,
                  desktop=False):
         self.local = host in LOOPBACK
-        if not self.local and not password:
+        # a password changed from the interface only counts where one is asked for
+        self.changed = passwords.load() if password or not self.local else None
+        if not self.local and not password and not self.changed:
             raise ValueError("set TAPECUT_PASSWORD to listen beyond this machine")
         self.password = password
+        self.protected = bool(password or self.changed)
+        self.accepted = None  # digest of the last right password, as hashing is slow on purpose
         self.desktop = desktop
         self.on_quit = None
         self.streams = threading.BoundedSemaphore(MAX_STREAMS)
@@ -98,7 +104,19 @@ class Server(ThreadingHTTPServer):
     def url(self):
         host = "127.0.0.1" if self.server_address[0] == "0.0.0.0" else self.server_address[0]
         base = f"http://{host}:{self.server_address[1]}/"
-        return base if self.password else f"{base}?token={self.token}"
+        return base if self.protected else f"{base}?token={self.token}"
+
+    def right_password(self, given: bytes) -> bool:
+        digest = hashlib.sha256(given).digest()
+        if self.accepted and hmac.compare_digest(digest, self.accepted):
+            return True
+        if self.changed:
+            right = passwords.matches(given, self.changed)
+        else:
+            right = hmac.compare_digest(given, self.password.encode())
+        if right:
+            self.accepted = digest
+        return right
 
     def server_close(self):
         self.queue.stop()
@@ -177,11 +195,11 @@ class Handler(BaseHTTPRequestHandler):
                 raise Error(403, "cross-origin request")
             if self.headers.get_content_type() != "application/json":
                 raise Error(415, "application/json expected")
-        if server.password:
+        if server.protected:
             kind, _, value = self.headers.get("Authorization", "").partition(" ")
             if kind == "Basic":
                 given = base64.b64decode(value).partition(b":")[2]
-                if hmac.compare_digest(given, server.password.encode()):
+                if server.right_password(given):
                     return
             self.close_connection = True
             if kind:
@@ -281,7 +299,24 @@ def state(request):
     except Exception:
         ocr = False
     return {"version": __version__, "settings": asdict(settings), "ocr": ocr, "desktop": request.server.desktop,
+            "password": request.server.protected,
             "profiles": list(profiles.load().values()), "jobs": request.server.queue.list()}
+
+
+@route("PUT", r"/api/password")
+def change_password(request):
+    server, body = request.server, request.body()
+    if not server.protected:
+        raise Error(404, "no password is used on this machine")
+    current, new = str(body.get("current", "")), str(body.get("new", ""))
+    if len(new) < passwords.MIN_LENGTH:
+        raise Error(400, f"at least {passwords.MIN_LENGTH} characters")
+    with server.failures:
+        if not server.right_password(current.encode()):
+            time.sleep(AUTH_DELAY)
+            raise Error(403, "wrong current password")
+        server.changed = passwords.save(new)
+        server.accepted = None
 
 
 @route("GET", r"/api/encoders")
