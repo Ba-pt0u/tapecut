@@ -36,7 +36,7 @@ button.primary { background: var(--blue); border-color: var(--blue); color: #fff
 button.quiet, .btn.quiet { background: none; border-color: transparent; color: var(--muted); }
 button:disabled { opacity: .45; cursor: default; }
 button.wide { width: 100%; margin-top: .6rem; }
-input[type=text], input[type=number], input[type=date], select, .input { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: .45rem .65rem; min-width: 0; }
+input[type=text], input[type=password], input[type=number], input[type=date], select, .input { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: .45rem .65rem; min-width: 0; }
 input[type=checkbox] { width: 1.05rem; height: 1.05rem; accent-color: var(--blue); }
 .field-label { display: flex; flex-direction: column; gap: .2rem; font-weight: 600; font-size: .85rem; margin-top: .6rem; }
 .field-label input, .field-label select { font-weight: 400; font-size: .95rem; width: 100%; }
